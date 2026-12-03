@@ -105,7 +105,8 @@ export async function POST(request: NextRequest) {
   try {
     const form = await request.formData();
     const item = String(form.get('item') || '').trim();
-    const repairType = String(form.get('repairType') || '').trim();
+    const selectedType = String(form.get('repairType') || '').trim();
+    const otherDetail = String(form.get('otherDetail') || '').trim();
     const problem = String(form.get('problem') || '').trim();
     const workDone = String(form.get('workDone') || '').trim();
     const customerName = String(form.get('customerName') || '').trim();
@@ -115,12 +116,16 @@ export async function POST(request: NextRequest) {
     const amountPaid = Math.max(0, Number(form.get('amountPaid')) || 0);
     const image = form.get('image');
 
-    if (!item || !repairType || !customerName) {
+    if (!item || !selectedType || !customerName) {
       return NextResponse.json({ success: false, error: 'Item, repair type, and customer name are required' }, { status: 400 });
     }
-    if (!REPAIR_TYPES.includes(repairType as typeof REPAIR_TYPES[number])) {
+    if (!REPAIR_TYPES.includes(selectedType as typeof REPAIR_TYPES[number])) {
       return NextResponse.json({ success: false, error: 'Choose a repair type' }, { status: 400 });
     }
+    if (selectedType === 'Other' && !otherDetail) {
+      return NextResponse.json({ success: false, error: 'Write exactly what the repair is' }, { status: 400 });
+    }
+    const repairType = selectedType === 'Other' ? otherDetail.slice(0, 80) : selectedType;
     if (!Number.isFinite(price) || price < 0) {
       return NextResponse.json({ success: false, error: 'Enter the price to be paid' }, { status: 400 });
     }

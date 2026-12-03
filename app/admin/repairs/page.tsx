@@ -1,7 +1,7 @@
 "use client"
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { Camera, Loader2, Plus, Printer, RefreshCw, Trash2, Wrench } from 'lucide-react'
+import { Camera, ChevronDown, Loader2, Plus, Printer, RefreshCw, Trash2, Wrench } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -151,9 +151,11 @@ export default function RepairsPage() {
   const [technicianFilter, setTechnicianFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
   const [search, setSearch] = useState('')
+  const [formOpen, setFormOpen] = useState(false)
   const [form, setForm] = useState({
     item: '',
     repairType: 'Screen replacement',
+    otherDetail: '',
     problem: '',
     workDone: '',
     customerName: '',
@@ -195,6 +197,20 @@ export default function RepairsPage() {
     [repairs]
   )
 
+  const team = useMemo(() => {
+    const groups = new Map<string, { name: string; jobs: number; open: number; price: number; balance: number }>()
+    for (const repair of repairs) {
+      const name = repair.technicianName || 'Unknown'
+      const row = groups.get(name) || { name, jobs: 0, open: 0, price: 0, balance: 0 }
+      row.jobs += 1
+      row.price += repair.price
+      row.balance += repair.balance
+      if (repair.status !== 'collected' && repair.status !== 'cancelled') row.open += 1
+      groups.set(name, row)
+    }
+    return [...groups.values()].sort((a, b) => b.jobs - a.jobs)
+  }, [repairs])
+
   const visible = repairs.filter((repair) => {
     if (technicianFilter !== 'all' && repair.technicianName !== technicianFilter) return false
     if (statusFilter !== 'all' && repair.status !== statusFilter) return false
@@ -224,6 +240,11 @@ export default function RepairsPage() {
     setSaving(true)
     setError('')
     setNotice('')
+    if (form.repairType === 'Other' && !form.otherDetail.trim()) {
+      setError('Write exactly what the repair is.')
+      setSaving(false)
+      return
+    }
     try {
       const body = new FormData()
       Object.entries(form).forEach(([key, value]) => body.append(key, value))
@@ -240,6 +261,7 @@ export default function RepairsPage() {
       setForm({
         item: '',
         repairType: 'Screen replacement',
+        otherDetail: '',
         problem: '',
         workDone: '',
         customerName: '',
@@ -249,6 +271,7 @@ export default function RepairsPage() {
         notes: '',
       })
       onImage(null)
+      setFormOpen(false)
       setNotice(`Saved ${data.repair.repairNumber}. Print the ticket for ${data.repair.customerName}.`)
       printClaimTicket(data.repair)
       await load()
@@ -293,197 +316,234 @@ export default function RepairsPage() {
     setRepairs((current) => current.filter((item) => item.id !== repair.id))
   }
 
-  return (
-    <div className="container mx-auto p-3 sm:p-6 space-y-4 sm:space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 flex items-center gap-2">
-            <Wrench className="h-7 w-7 text-blue-700" />
-            {isSuperAdmin ? 'Repair desk' : 'My repairs'}
-          </h1>
-          <p className="text-sm text-gray-600 mt-1">
-            {isSuperAdmin
-              ? 'Every repair logged by the team, with who did it and the price asked.'
-              : 'Log the device, the repair, the customer, and the price. Date and time are saved for you.'}
-          </p>
-        </div>
-        <Button variant="outline" onClick={() => void load()} disabled={loading}>
-          <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </Button>
-      </div>
+  const fieldClass = 'flex h-12 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base'
 
-      {error && (
-        <Alert className="border-red-200 bg-red-50">
-          <AlertDescription className="text-red-700">{error}</AlertDescription>
-        </Alert>
-      )}
-      {notice && (
-        <Alert className="border-emerald-200 bg-emerald-50">
-          <AlertDescription className="text-emerald-700">{notice}</AlertDescription>
-        </Alert>
-      )}
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Card><CardContent className="p-4"><p className="text-xs text-gray-500">Jobs</p><p className="text-2xl font-bold">{visible.length}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-gray-500">Still open</p><p className="text-2xl font-bold">{totals.open}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-gray-500">Price asked</p><p className="text-xl font-bold">{money.format(totals.price)}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-gray-500">Still to collect</p><p className="text-xl font-bold">{money.format(totals.balance)}</p></CardContent></Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Plus className="h-5 w-5" /> New repair</CardTitle>
-          <CardDescription>Kenya date and time are recorded when you save. A photo is optional.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={submit} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+  const repairForm = (
+    <Card className="overflow-hidden">
+      <button type="button" className="flex w-full items-center justify-between gap-3 px-4 py-4 text-left" onClick={() => setFormOpen((open) => !open)}>
+        <span>
+          <span className="flex items-center gap-2 text-base font-semibold"><Plus className="h-5 w-5" /> New repair</span>
+          <span className="mt-1 block text-sm text-gray-500">Date and time are saved automatically. A photo is optional.</span>
+        </span>
+        <ChevronDown className={`h-5 w-5 shrink-0 transition ${formOpen ? 'rotate-180' : ''}`} />
+      </button>
+      {formOpen && (
+        <CardContent className="border-t px-4 pb-4">
+          <form onSubmit={submit} className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="item">What is being repaired</Label>
-              <Input id="item" value={form.item} onChange={(event) => setForm({ ...form, item: event.target.value })} placeholder="HP laptop, Samsung A15, gas cooker" required />
+              <Input id="item" className="h-12 text-base" value={form.item} onChange={(event) => setForm({ ...form, item: event.target.value })} placeholder="HP laptop, Samsung A15, gas cooker" required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="repairType">What repair is it?</Label>
-              <select id="repairType" className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={form.repairType} onChange={(event) => setForm({ ...form, repairType: event.target.value })}>
+              <select id="repairType" className={fieldClass} value={form.repairType} onChange={(event) => setForm({ ...form, repairType: event.target.value, otherDetail: event.target.value === 'Other' ? form.otherDetail : '' })}>
                 {REPAIR_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
               </select>
             </div>
+            {form.repairType === 'Other' && (
+              <div className="space-y-2 md:col-span-2">
+                <Label htmlFor="otherDetail">What exactly is the repair?</Label>
+                <Input id="otherDetail" className="h-12 text-base" value={form.otherDetail} onChange={(event) => setForm({ ...form, otherDetail: event.target.value })} placeholder="Write the repair, for example hinge replacement" required />
+              </div>
+            )}
             <div className="space-y-2">
               <Label htmlFor="customerName">Customer</Label>
-              <Input id="customerName" value={form.customerName} onChange={(event) => setForm({ ...form, customerName: event.target.value })} placeholder="Person bringing the item" required />
+              <Input id="customerName" className="h-12 text-base" value={form.customerName} onChange={(event) => setForm({ ...form, customerName: event.target.value })} placeholder="Person bringing the item" required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="customerPhone">Phone</Label>
-              <Input id="customerPhone" value={form.customerPhone} onChange={(event) => setForm({ ...form, customerPhone: event.target.value })} placeholder="07..." />
+              <Input id="customerPhone" className="h-12 text-base" value={form.customerPhone} onChange={(event) => setForm({ ...form, customerPhone: event.target.value })} placeholder="07..." />
             </div>
             <div className="space-y-2">
               <Label htmlFor="price">Price to be paid (Ksh)</Label>
-              <Input id="price" inputMode="decimal" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="1500" required />
+              <Input id="price" className="h-12 text-base" inputMode="decimal" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="1500" required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="amountPaid">Paid now (optional)</Label>
-              <Input id="amountPaid" inputMode="decimal" value={form.amountPaid} onChange={(event) => setForm({ ...form, amountPaid: event.target.value })} placeholder="0" />
+              <Input id="amountPaid" className="h-12 text-base" inputMode="decimal" value={form.amountPaid} onChange={(event) => setForm({ ...form, amountPaid: event.target.value })} placeholder="0" />
             </div>
             <div className="space-y-2 md:col-span-2">
               <Label htmlFor="problem">Fault reported</Label>
-              <Textarea id="problem" value={form.problem} onChange={(event) => setForm({ ...form, problem: event.target.value })} placeholder="Screen cracked, will not charge, leaking gas..." />
+              <Textarea id="problem" className="text-base" value={form.problem} onChange={(event) => setForm({ ...form, problem: event.target.value })} placeholder="Screen cracked, will not charge, leaking gas..." />
             </div>
             <div className="space-y-2 md:col-span-2">
               <Label htmlFor="workDone">Work done</Label>
-              <Textarea id="workDone" value={form.workDone} onChange={(event) => setForm({ ...form, workDone: event.target.value })} placeholder="Replaced battery, cleaned port, tested..." />
+              <Textarea id="workDone" className="text-base" value={form.workDone} onChange={(event) => setForm({ ...form, workDone: event.target.value })} placeholder="Replaced battery, cleaned port, tested..." />
             </div>
             <div className="space-y-2 md:col-span-2">
               <Label htmlFor="notes">Notes</Label>
-              <Input id="notes" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} placeholder="Password, spare part to order, pickup time" />
+              <Input id="notes" className="h-12 text-base" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} placeholder="Spare part to order, pickup time" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="image">Photo (optional)</Label>
-              <Input id="image" type="file" accept="image/*" onChange={(event) => onImage(event.target.files?.[0] || null)} />
-              {imagePreview && (
-                <img src={imagePreview} alt="Repair preview" className="h-24 w-24 rounded-md object-cover border" />
-              )}
+              <Input id="image" className="h-12 text-base" type="file" accept="image/*" onChange={(event) => onImage(event.target.files?.[0] || null)} />
+              {imagePreview && <img src={imagePreview} alt="Repair preview" className="h-24 w-24 rounded-md object-cover border" />}
             </div>
             <div className="flex items-end">
-              <Button type="submit" disabled={saving} className="w-full md:w-auto">
-                {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Camera className="h-4 w-4 mr-2" />}
+              <Button type="submit" disabled={saving} className="h-12 w-full text-base">
+                {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
                 Save repair
               </Button>
             </div>
           </form>
         </CardContent>
-      </Card>
+      )}
+    </Card>
+  )
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{isSuperAdmin ? 'All repairs' : 'Your repairs'}</CardTitle>
-          <CardDescription>Times are Kenya time.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search item, customer, or job number" />
-            <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-              <option value="all">All statuses</option>
-              {STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
-            </select>
-            {isSuperAdmin && (
-              <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={technicianFilter} onChange={(event) => setTechnicianFilter(event.target.value)}>
-                <option value="all">All technicians</option>
-                {technicians.map((name) => <option key={name} value={name}>{name}</option>)}
-              </select>
-            )}
+  const jobCard = (repair: Repair) => (
+    <div key={repair.id} className="min-w-0 space-y-3 rounded-lg border p-3 sm:p-4">
+      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <p className="break-words font-semibold text-gray-900">{repair.item}</p>
+          <p className="break-words text-sm text-gray-600">{repair.repairType} · {repair.repairNumber}</p>
+          <p className="break-words text-sm text-gray-600">{repair.customerName}{repair.customerPhone ? ` · ${repair.customerPhone}` : ''}</p>
+          {isSuperAdmin && <p className="text-sm font-medium text-blue-800">Logged by {repair.technicianName}</p>}
+          <p className="text-xs text-gray-500">{repair.loggedAtLabel}</p>
+        </div>
+        <div className="min-w-0 sm:text-right">
+          <p className="font-bold">{money.format(repair.price)}</p>
+          <p className="text-xs text-gray-500">Paid {money.format(repair.amountPaid)} · left {money.format(repair.balance)}</p>
+          <div className="mt-1 flex flex-wrap gap-2 sm:justify-end">
+            <Badge variant="outline">{statusLabel(repair.status)}</Badge>
+            <Badge variant={repair.paymentStatus === 'paid' ? 'default' : 'secondary'}>{repair.paymentStatus}</Badge>
           </div>
+        </div>
+      </div>
+      {repair.problem && <p className="break-words text-sm"><span className="text-gray-500">Fault: </span>{repair.problem}</p>}
+      {repair.workDone && <p className="break-words text-sm"><span className="text-gray-500">Work: </span>{repair.workDone}</p>}
+      {repair.notes && <p className="break-words text-sm"><span className="text-gray-500">Notes: </span>{repair.notes}</p>}
+      {repair.imageUrl && (
+        <a href={repair.imageUrl} target="_blank" rel="noreferrer">
+          <img src={repair.imageUrl} alt="" className="h-24 w-24 rounded-md object-cover border" />
+        </a>
+      )}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <select className={fieldClass} value={repair.status} onChange={(event) => void updateRepair(repair, { status: event.target.value })}>
+          {STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
+        </select>
+        <Input
+          className="h-12 text-base"
+          inputMode="decimal"
+          defaultValue={String(repair.amountPaid)}
+          key={`${repair.id}-${repair.amountPaid}`}
+          onBlur={(event) => {
+            const next = Number(event.target.value)
+            if (Number.isFinite(next) && next !== repair.amountPaid) void updateRepair(repair, { amountPaid: next })
+          }}
+          placeholder="Amount paid"
+        />
+        <Button variant="outline" className="h-12 w-full sm:col-span-2" onClick={() => printClaimTicket(repair)}>
+          <Printer className="mr-1 h-4 w-4" /> Print customer ticket
+        </Button>
+        {isSuperAdmin && (
+          <Button variant="outline" className="h-12 w-full text-red-600 sm:col-span-2" onClick={() => void removeRepair(repair)}>
+            <Trash2 className="mr-1 h-4 w-4" /> Delete
+          </Button>
+        )}
+      </div>
+    </div>
+  )
 
-          {loading ? (
-            <div className="flex items-center gap-2 text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading repairs...</div>
-          ) : visible.length === 0 ? (
-            <p className="text-sm text-gray-500">No repairs yet.</p>
-          ) : (
-            <div className="space-y-3">
-              {visible.map((repair) => (
-                <div key={repair.id} className="border rounded-lg p-4 space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
-                    <div>
-                      <p className="font-semibold text-gray-900">{repair.item}</p>
-                      <p className="text-sm text-gray-600">{repair.repairType} · {repair.repairNumber}</p>
-                      <p className="text-sm text-gray-600">{repair.customerName}{repair.customerPhone ? ` · ${repair.customerPhone}` : ''}</p>
-                      {isSuperAdmin && (
-                        <p className="text-sm font-medium text-blue-800">Logged by {repair.technicianName}</p>
-                      )}
-                      <p className="text-xs text-gray-500">{repair.loggedAtLabel}</p>
-                    </div>
-                    <div className="text-left sm:text-right">
-                      <p className="font-bold">{money.format(repair.price)}</p>
-                      <p className="text-xs text-gray-500">Paid {money.format(repair.amountPaid)} · left {money.format(repair.balance)}</p>
-                      <div className="flex gap-2 mt-1 sm:justify-end">
-                        <Badge variant="outline">{statusLabel(repair.status)}</Badge>
-                        <Badge variant={repair.paymentStatus === 'paid' ? 'default' : 'secondary'}>{repair.paymentStatus}</Badge>
-                      </div>
-                    </div>
-                  </div>
-                  {repair.problem && <p className="text-sm"><span className="text-gray-500">Fault: </span>{repair.problem}</p>}
-                  {repair.workDone && <p className="text-sm"><span className="text-gray-500">Work: </span>{repair.workDone}</p>}
-                  {repair.notes && <p className="text-sm"><span className="text-gray-500">Notes: </span>{repair.notes}</p>}
-                  {repair.imageUrl && (
-                    <a href={repair.imageUrl} target="_blank" rel="noreferrer">
-                      <img src={repair.imageUrl} alt="" className="h-28 w-28 rounded-md object-cover border" />
-                    </a>
-                  )}
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <select
-                      className="flex h-10 rounded-md border border-input bg-background px-3 text-sm"
-                      value={repair.status}
-                      onChange={(event) => void updateRepair(repair, { status: event.target.value })}
-                    >
-                      {STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
-                    </select>
-                    <Input
-                      className="sm:max-w-[160px]"
-                      inputMode="decimal"
-                      defaultValue={String(repair.amountPaid)}
-                      key={`${repair.id}-${repair.amountPaid}`}
-                      onBlur={(event) => {
-                        const next = Number(event.target.value)
-                        if (Number.isFinite(next) && next !== repair.amountPaid) {
-                          void updateRepair(repair, { amountPaid: next })
-                        }
-                      }}
-                      placeholder="Amount paid"
-                    />
-                    <Button variant="outline" onClick={() => printClaimTicket(repair)}>
-                      <Printer className="h-4 w-4 mr-1" /> Print customer ticket
-                    </Button>
-                    {isSuperAdmin && (
-                      <Button variant="outline" className="text-red-600" onClick={() => void removeRepair(repair)}>
-                        <Trash2 className="h-4 w-4 mr-1" /> Delete
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ))}
+  if (isSuperAdmin) {
+    return (
+      <div className="min-h-screen overflow-x-hidden bg-slate-100">
+        <div className="bg-slate-950 px-4 py-5 text-white sm:px-6">
+          <div className="mx-auto flex max-w-6xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-xs uppercase tracking-wide text-slate-400">Superadmin</p>
+              <h1 className="text-2xl font-bold">Repair oversight</h1>
+              <p className="text-sm text-slate-300">Who logged each job, the price they asked, and what is still unpaid.</p>
             </div>
-          )}
-        </CardContent>
-      </Card>
+            <Button variant="secondary" className="h-12 w-full sm:w-auto" onClick={() => void load()} disabled={loading}>
+              <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            </Button>
+          </div>
+        </div>
+        <div className="mx-auto max-w-6xl space-y-4 px-3 py-4 sm:px-6">
+          {error && <Alert className="border-red-200 bg-red-50"><AlertDescription className="text-red-700">{error}</AlertDescription></Alert>}
+          {notice && <Alert className="border-emerald-200 bg-emerald-50"><AlertDescription className="text-emerald-700">{notice}</AlertDescription></Alert>}
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+            <Card><CardContent className="p-3 sm:p-4"><p className="text-xs text-gray-500">Jobs</p><p className="text-xl font-bold sm:text-2xl">{visible.length}</p></CardContent></Card>
+            <Card><CardContent className="p-3 sm:p-4"><p className="text-xs text-gray-500">Still open</p><p className="text-xl font-bold sm:text-2xl">{totals.open}</p></CardContent></Card>
+            <Card><CardContent className="p-3 sm:p-4"><p className="text-xs text-gray-500">Price asked</p><p className="break-words text-lg font-bold sm:text-xl">{money.format(totals.price)}</p></CardContent></Card>
+            <Card><CardContent className="p-3 sm:p-4"><p className="text-xs text-gray-500">Still to collect</p><p className="break-words text-lg font-bold sm:text-xl">{money.format(totals.balance)}</p></CardContent></Card>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {team.map((person) => (
+              <button key={person.name} type="button" onClick={() => setTechnicianFilter(technicianFilter === person.name ? 'all' : person.name)} className={`rounded-lg border bg-white p-3 text-left ${technicianFilter === person.name ? 'border-slate-950 ring-2 ring-slate-950' : ''}`}>
+                <p className="truncate font-semibold">{person.name}</p>
+                <p className="text-sm text-gray-600">{person.jobs} jobs · {person.open} open</p>
+                <p className="text-sm">Asked {money.format(person.price)}</p>
+                <p className="text-sm text-amber-800">Owed {money.format(person.balance)}</p>
+              </button>
+            ))}
+          </div>
+          <Card>
+            <CardHeader className="px-4">
+              <CardTitle>All repair jobs</CardTitle>
+              <CardDescription>Tap a person above to see only their work. Times are Kenya time.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 px-3 sm:px-6">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <Input className="h-12 text-base" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search item, customer, job" />
+                <select className={fieldClass} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                  <option value="all">All statuses</option>
+                  {STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
+                </select>
+                <select className={fieldClass} value={technicianFilter} onChange={(event) => setTechnicianFilter(event.target.value)}>
+                  <option value="all">All technicians</option>
+                  {technicians.map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              </div>
+              {loading ? <div className="flex items-center gap-2 text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading repairs...</div> : visible.length === 0 ? <p className="text-sm text-gray-500">No repairs match.</p> : <div className="space-y-3">{visible.map(jobCard)}</div>}
+            </CardContent>
+          </Card>
+          {repairForm}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-auto min-h-screen max-w-3xl space-y-4 overflow-x-hidden bg-white px-3 py-4 pb-24 sm:px-6 sm:py-6">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900">
+            <Wrench className="h-7 w-7 shrink-0 text-blue-700" />
+            My repairs
+          </h1>
+          <p className="mt-1 text-sm text-gray-600">Your jobs only. Open New repair when a customer brings an item.</p>
+        </div>
+        <Button variant="outline" className="h-12 shrink-0" onClick={() => void load()} disabled={loading}>
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+        </Button>
+      </div>
+
+      {error && <Alert className="border-red-200 bg-red-50"><AlertDescription className="text-red-700">{error}</AlertDescription></Alert>}
+      {notice && <Alert className="border-emerald-200 bg-emerald-50"><AlertDescription className="text-emerald-700">{notice}</AlertDescription></Alert>}
+
+      <div className="grid grid-cols-2 gap-2">
+        <Card><CardContent className="p-3"><p className="text-xs text-gray-500">My jobs</p><p className="text-2xl font-bold">{visible.length}</p></CardContent></Card>
+        <Card><CardContent className="p-3"><p className="text-xs text-gray-500">Still open</p><p className="text-2xl font-bold">{totals.open}</p></CardContent></Card>
+      </div>
+
+      {repairForm}
+
+      <div className="space-y-3">
+        <Input className="h-12 text-base" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search your jobs" />
+        <select className={fieldClass} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+          <option value="all">All statuses</option>
+          {STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
+        </select>
+        {loading ? (
+          <div className="flex items-center gap-2 text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading repairs...</div>
+        ) : visible.length === 0 ? (
+          <p className="text-sm text-gray-500">No repairs yet. Tap New repair to log one.</p>
+        ) : (
+          visible.map(jobCard)
+        )}
+      </div>
     </div>
   )
 }
