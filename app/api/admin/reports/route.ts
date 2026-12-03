@@ -7,25 +7,18 @@ import Expense from '@/lib/models/Expense';
 import Promotion from '@/lib/models/Promotion';
 import MpesaTransaction from '@/lib/models/MpesaTransaction';
 import { requireAdmin } from '@/lib/auth';
+import {
+  formatKenyaDate,
+  kenyaDateKey,
+  kenyaWeekKey,
+  kenyaYear,
+  kenyaYearMonthKey,
+} from '@/lib/kenya-time';
 
 function kenyaYearBounds(year: number) {
   const start = new Date(`${year}-01-01T00:00:00+03:00`);
   const end = new Date(`${year}-12-31T23:59:59.999+03:00`);
   return { start, end };
-}
-
-function kenyaYearMonthKey(date: Date | string | null | undefined) {
-  if (!date) return '';
-  const d = date instanceof Date ? date : new Date(date);
-  if (Number.isNaN(d.getTime())) return '';
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Nairobi',
-    year: 'numeric',
-    month: '2-digit',
-  }).formatToParts(d);
-  const year = parts.find((part) => part.type === 'year')?.value;
-  const month = parts.find((part) => part.type === 'month')?.value;
-  return year && month ? `${year}-${month}` : '';
 }
 
 function calendarMonths(year: number) {
@@ -72,7 +65,7 @@ export const GET = requireAdmin(async (request: NextRequest) => {
     }
 
     const now = new Date();
-    const currentYear = now.getFullYear();
+    const currentYear = kenyaYear(now);
     const requestedYear = parseInt(searchParams.get('year') || '', 10);
     const year = Number.isInteger(requestedYear) && requestedYear >= 2020 && requestedYear <= currentYear + 1
       ? requestedYear
@@ -391,10 +384,9 @@ export const GET = requireAdmin(async (request: NextRequest) => {
     };
 
     orders.forEach(order => {
-      const orderDate = new Date(order.createdAt);
-      const dayKey = orderDate.toISOString().split('T')[0];
-      const weekKey = `${orderDate.getFullYear()}-W${Math.ceil((orderDate.getDate() + new Date(orderDate.getFullYear(), orderDate.getMonth(), 1).getDay()) / 7)}`;
-      const monthKey = `${orderDate.getFullYear()}-${String(orderDate.getMonth() + 1).padStart(2, '0')}`;
+      const dayKey = kenyaDateKey(order.createdAt);
+      const weekKey = kenyaWeekKey(order.createdAt);
+      const monthKey = kenyaYearMonthKey(order.createdAt);
 
       orderTrends.dailyOrders[dayKey] = (orderTrends.dailyOrders[dayKey] || 0) + 1;
       orderTrends.weeklyOrders[weekKey] = (orderTrends.weeklyOrders[weekKey] || 0) + 1;
@@ -433,9 +425,9 @@ export const GET = requireAdmin(async (request: NextRequest) => {
         discountAmount: promo.discountAmount,
         discountPercentage: promo.discountPercentage,
         isActive: promo.isActive,
-        startDate: promo.startDate,
-        endDate: promo.endDate,
-        createdAt: promo.createdAt
+        startDate: formatKenyaDate(promo.startDate),
+        endDate: formatKenyaDate(promo.endDate),
+        createdAt: formatKenyaDate(promo.createdAt)
       }))
     };
 
@@ -536,8 +528,8 @@ export const GET = requireAdmin(async (request: NextRequest) => {
       date: expense.date,
       createdAt: expense.createdAt,
       formattedAmount: expense.amount?.toLocaleString('en-KE', { style: 'currency', currency: 'KES' }) || 'KES 0',
-      formattedDate: new Date(expense.date).toLocaleDateString('en-KE'),
-      formattedCreatedAt: new Date(expense.createdAt).toLocaleDateString('en-KE')
+      formattedDate: formatKenyaDate(expense.date),
+      formattedCreatedAt: formatKenyaDate(expense.createdAt)
     })).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
     const detailedOrdersList = orders.map(order => ({
@@ -560,8 +552,8 @@ export const GET = requireAdmin(async (request: NextRequest) => {
       formattedPickDropAmount: (order.pickDropAmount || 0).toLocaleString('en-KE', { style: 'currency', currency: 'KES' }),
       formattedDiscount: (order.discount || 0).toLocaleString('en-KE', { style: 'currency', currency: 'KES' }),
       formattedNetAmount: ((order.totalAmount || 0) - (order.discount || 0)).toLocaleString('en-KE', { style: 'currency', currency: 'KES' }),
-      formattedCreatedAt: new Date(order.createdAt).toLocaleDateString('en-KE'),
-      formattedUpdatedAt: new Date(order.updatedAt).toLocaleDateString('en-KE')
+      formattedCreatedAt: formatKenyaDate(order.createdAt),
+      formattedUpdatedAt: formatKenyaDate(order.updatedAt)
     })).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
     const unpaidOrdersList = orders
@@ -588,8 +580,8 @@ export const GET = requireAdmin(async (request: NextRequest) => {
         formattedAmountDue: ((order.totalAmount || 0) - (order.amountPaid || 0)).toLocaleString('en-KE', { style: 'currency', currency: 'KES' }),
         formattedPickDropAmount: (order.pickDropAmount || 0).toLocaleString('en-KE', { style: 'currency', currency: 'KES' }),
         formattedDiscount: (order.discount || 0).toLocaleString('en-KE', { style: 'currency', currency: 'KES' }),
-        formattedCreatedAt: new Date(order.createdAt).toLocaleDateString('en-KE'),
-        formattedUpdatedAt: new Date(order.updatedAt).toLocaleDateString('en-KE')
+        formattedCreatedAt: formatKenyaDate(order.createdAt),
+        formattedUpdatedAt: formatKenyaDate(order.updatedAt)
       }))
       .sort((a, b) => b.daysPending - a.daysPending);
 
@@ -693,9 +685,9 @@ export const GET = requireAdmin(async (request: NextRequest) => {
             transactionDate: transactionDate,
             createdAt: transaction.createdAt,
             formattedAmount: (transaction.amountPaid || 0).toLocaleString('en-KE', { style: 'currency', currency: 'KES' }),
-            formattedTransactionDate: transactionDate ? new Date(transactionDate).toLocaleDateString('en-KE') : 'N/A',
-            formattedPaymentCompletedAt: paymentCompletedAt ? new Date(paymentCompletedAt).toLocaleDateString('en-KE') : 'N/A',
-            formattedCreatedAt: new Date(transaction.createdAt).toLocaleDateString('en-KE')
+            formattedTransactionDate: formatKenyaDate(transactionDate),
+            formattedPaymentCompletedAt: formatKenyaDate(paymentCompletedAt),
+            formattedCreatedAt: formatKenyaDate(transaction.createdAt)
           };
         }).sort((a, b) => {
           const dateA = a.transactionDate ? new Date(a.transactionDate).getTime() : 0;
@@ -716,7 +708,7 @@ export const GET = requireAdmin(async (request: NextRequest) => {
             confirmedCustomerName: transaction.confirmedCustomerName || '',
             transactionDate: transactionDate,
             formattedAmount: (transaction.amountPaid || 0).toLocaleString('en-KE', { style: 'currency', currency: 'KES' }),
-            formattedTransactionDate: transactionDate ? new Date(transactionDate).toLocaleDateString('en-KE') : 'N/A'
+            formattedTransactionDate: formatKenyaDate(transactionDate)
           };
         }).sort((a, b) => {
           const dateA = a.transactionDate ? new Date(a.transactionDate).getTime() : 0;
@@ -737,7 +729,7 @@ export const GET = requireAdmin(async (request: NextRequest) => {
             confirmedCustomerName: transaction.confirmedCustomerName || '',
             transactionDate: transactionDate,
             formattedAmount: (transaction.amountPaid || 0).toLocaleString('en-KE', { style: 'currency', currency: 'KES' }),
-            formattedTransactionDate: transactionDate ? new Date(transactionDate).toLocaleDateString('en-KE') : 'N/A'
+            formattedTransactionDate: formatKenyaDate(transactionDate)
           };
         }).sort((a, b) => {
           const dateA = a.transactionDate ? new Date(a.transactionDate).getTime() : 0;
@@ -760,7 +752,7 @@ export const GET = requireAdmin(async (request: NextRequest) => {
             transactionDate: transactionDate,
             daysPending: transactionDate ? Math.floor((new Date().getTime() - new Date(transactionDate).getTime()) / (1000 * 60 * 60 * 24)) : 0,
             formattedAmount: (transaction.amountPaid || 0).toLocaleString('en-KE', { style: 'currency', currency: 'KES' }),
-            formattedTransactionDate: transactionDate ? new Date(transactionDate).toLocaleDateString('en-KE') : 'N/A'
+            formattedTransactionDate: formatKenyaDate(transactionDate)
           };
         }).sort((a, b) => {
           const dateA = a.transactionDate ? new Date(a.transactionDate).getTime() : 0;
@@ -772,8 +764,9 @@ export const GET = requireAdmin(async (request: NextRequest) => {
       },
       period: {
         year,
-        startDate: startDate.toISOString(),
-        endDate: endDate.toISOString(),
+        startDate: `${year}-01-01`,
+        endDate: `${year}-12-31`,
+        timeZone: 'Africa/Nairobi',
         type: 'calendar_year',
         availableYears,
       },

@@ -17,6 +17,7 @@ import {
 } from "lucide-react"
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
+import { formatKenyaDate, kenyaDateKey, kenyaMonthIndex, kenyaYear, kenyaYearMonthKey } from '@/lib/kenya-time'
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -99,54 +100,45 @@ function AdminDashboardContent() {
       const servicesData = await servicesRes.json();
       const services = servicesData.services || [];
 
-      // Yearly metrics
+      // Yearly metrics (Africa/Nairobi calendar)
       const now = new Date();
-      const thisYear = now.getFullYear();
+      const thisYear = kenyaYear(now);
       const lastYear = thisYear - 1;
+      const thisMonthKey = kenyaYearMonthKey(now);
+      const thisMonth = kenyaMonthIndex(now);
+      const lastMonth = thisMonth === 0 ? 11 : thisMonth - 1;
+      const lastMonthYear = thisMonth === 0 ? thisYear - 1 : thisYear;
+      const lastMonthKey = `${lastMonthYear}-${String(lastMonth + 1).padStart(2, '0')}`;
+      const inYear = (value: string | Date | undefined, year: number) => kenyaYear(value) === year;
+      const inMonth = (value: string | Date | undefined, monthKey: string) => kenyaYearMonthKey(value) === monthKey;
       // This year
-      const yearOrders = orders.filter(o => new Date(o.createdAt).getFullYear() === thisYear);
+      const yearOrders = orders.filter(o => inYear(o.createdAt, thisYear));
       const yearPaidOrders = yearOrders.filter(o => o.paymentStatus === 'paid');
       const yearRevenue = yearPaidOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
       const yearClients = new Set(yearOrders.map(o => o.customer?.phone || o.customer?.email)).size;
-      const yearExpenses = expenses.filter(e => new Date(e.date).getFullYear() === thisYear).reduce((sum, e) => sum + (e.amount || 0), 0);
+      const yearExpenses = expenses.filter(e => inYear(e.date, thisYear)).reduce((sum, e) => sum + (e.amount || 0), 0);
       // Last year
-      const lastYearOrders = orders.filter(o => new Date(o.createdAt).getFullYear() === lastYear);
+      const lastYearOrders = orders.filter(o => inYear(o.createdAt, lastYear));
       const lastYearPaidOrders = lastYearOrders.filter(o => o.paymentStatus === 'paid');
       const lastYearRevenue = lastYearPaidOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
       const lastYearClients = new Set(lastYearOrders.map(o => o.customer?.phone || o.customer?.email)).size;
-      const lastYearExpenses = expenses.filter(e => new Date(e.date).getFullYear() === lastYear).reduce((sum, e) => sum + (e.amount || 0), 0);
+      const lastYearExpenses = expenses.filter(e => inYear(e.date, lastYear)).reduce((sum, e) => sum + (e.amount || 0), 0);
 
-      // Monthly metrics
-      const thisMonth = now.getMonth();
-      const lastMonth = thisMonth === 0 ? 11 : thisMonth - 1;
-      const lastMonthYear = thisMonth === 0 ? thisYear - 1 : thisYear;
       // This month
-      const monthOrders = orders.filter(o => {
-        const d = new Date(o.createdAt);
-        return d.getMonth() === thisMonth && d.getFullYear() === thisYear;
-      });
+      const monthOrders = orders.filter(o => inMonth(o.createdAt, thisMonthKey));
       const monthIncome = monthOrders.filter(o => o.paymentStatus === 'paid').reduce((sum, o) => sum + (o.totalAmount || 0), 0);
       const monthUnpaid = monthOrders.filter(o => o.paymentStatus !== 'paid').reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-      const monthExpenses = expenses.filter(e => {
-        const d = new Date(e.date);
-        return d.getMonth() === thisMonth && d.getFullYear() === thisYear;
-      }).reduce((sum, e) => sum + (e.amount || 0), 0);
+      const monthExpenses = expenses.filter(e => inMonth(e.date, thisMonthKey)).reduce((sum, e) => sum + (e.amount || 0), 0);
       // Last month
-      const lastMonthOrders = orders.filter(o => {
-        const d = new Date(o.createdAt);
-        return d.getMonth() === lastMonth && d.getFullYear() === lastMonthYear;
-      });
+      const lastMonthOrders = orders.filter(o => inMonth(o.createdAt, lastMonthKey));
       const lastMonthIncome = lastMonthOrders.filter(o => o.paymentStatus === 'paid').reduce((sum, o) => sum + (o.totalAmount || 0), 0);
       const lastMonthUnpaid = lastMonthOrders.filter(o => o.paymentStatus !== 'paid').reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-      const lastMonthExpenses = expenses.filter(e => {
-        const d = new Date(e.date);
-        return d.getMonth() === lastMonth && d.getFullYear() === lastMonthYear;
-      }).reduce((sum, e) => sum + (e.amount || 0), 0);
+      const lastMonthExpenses = expenses.filter(e => inMonth(e.date, lastMonthKey)).reduce((sum, e) => sum + (e.amount || 0), 0);
 
       // Daily profit
-      const todayStr = now.toISOString().slice(0, 10);
-      const todayIncome = monthOrders.filter(o => o.paymentStatus === 'paid' && o.createdAt.slice(0,10) === todayStr).reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-      const todayExpenses = expenses.filter(e => e.date.slice(0,10) === todayStr).reduce((sum, e) => sum + (e.amount || 0), 0);
+      const todayStr = kenyaDateKey(now);
+      const todayIncome = monthOrders.filter(o => o.paymentStatus === 'paid' && kenyaDateKey(o.createdAt) === todayStr).reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+      const todayExpenses = expenses.filter(e => kenyaDateKey(e.date) === todayStr).reduce((sum, e) => sum + (e.amount || 0), 0);
       const dailyProfit = todayIncome - todayExpenses;
       // Monthly profit
       const monthProfit = monthIncome - monthExpenses;
@@ -201,7 +193,7 @@ function AdminDashboardContent() {
         service: o.services && o.services.length > 0 ? o.services[0].serviceName : 'N/A',
         amount: o.totalAmount ? `Ksh ${o.totalAmount.toLocaleString()}` : 'N/A',
         status: o.status || o.paymentStatus || 'unknown',
-        date: o.createdAt ? new Date(o.createdAt).toLocaleDateString() : '',
+        date: o.createdAt ? formatKenyaDate(o.createdAt) : '',
       }));
       setRecentOrders(latestOrders);
 

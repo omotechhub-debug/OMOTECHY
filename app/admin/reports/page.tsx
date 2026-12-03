@@ -23,6 +23,7 @@ import {
 import { useAuth } from '@/hooks/useAuth'
 import { PieChart, Pie, Cell, Legend, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts'
 import { toast } from "@/components/ui/use-toast"
+import { formatKenyaDate, kenyaDateKey, kenyaYear } from '@/lib/kenya-time'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import * as XLSX from 'xlsx'
 
@@ -356,7 +357,7 @@ export default function ReportsPage() {
   const { token } = useAuth()
   const [reportData, setReportData] = useState<ReportData | null>(null)
   const [loading, setLoading] = useState(true)
-  const currentYear = new Date().getFullYear()
+  const currentYear = kenyaYear()
   const [selectedYear, setSelectedYear] = useState(currentYear)
   const [activeTab, setActiveTab] = useState('sales')
   const [error, setError] = useState<string | null>(null)
@@ -440,7 +441,7 @@ export default function ReportsPage() {
       return;
     }
 
-    const currentDate = new Date().toISOString().split('T')[0];
+    const currentDate = kenyaDateKey(new Date());
     const fileName = `econuru-comprehensive-report-${currentDate}.xlsx`;
 
     // Create a new workbook
@@ -449,7 +450,7 @@ export default function ReportsPage() {
     // 1. EXECUTIVE SUMMARY SHEET
     const summaryData = [
       ['ECONURU LAUNDRY SERVICES - EXECUTIVE SUMMARY'],
-      [`Report Generated: ${new Date().toLocaleDateString('en-KE')}`],
+      [`Report Generated: ${formatKenyaDate(new Date())} (Kenya time)`],
       [`Period: Calendar year ${selectedYear}`],
       [''],
       ['=== FINANCIAL OVERVIEW ==='],
@@ -764,7 +765,7 @@ export default function ReportsPage() {
     const analyticsData = [
       ['ECONURU BUSINESS ANALYTICS & INSIGHTS'],
       [`Analysis Period: Calendar year ${selectedYear}`],
-      [`Generated: ${new Date().toLocaleDateString('en-KE')}`],
+      [`Generated: ${formatKenyaDate(new Date())} (Kenya time)`],
       [''],
       
       // Revenue Analytics
@@ -903,13 +904,14 @@ export default function ReportsPage() {
       return;
     }
 
-    const currentDate = new Date().toISOString().split('T')[0];
+    const currentDate = kenyaDateKey(new Date());
     const fileName = `econuru-reports-${currentDate}.json`;
 
     // Create comprehensive report data
     const exportData = {
       reportMetadata: {
-        generatedAt: new Date().toISOString(),
+        generatedAt: formatKenyaDate(new Date()),
+        timeZone: 'Africa/Nairobi',
         dateRange: `${selectedYear}`,
         reportPeriod: `Calendar year ${selectedYear}`,
         businessName: "Econuru Laundry Services",
@@ -1082,12 +1084,12 @@ export default function ReportsPage() {
       return;
     }
 
-    const currentDate = new Date().toISOString().split('T')[0];
+    const currentDate = kenyaDateKey(new Date());
     const fileName = `econuru-business-report-${currentDate}.csv`;
 
     // Create simple, practical CSV content
     let csvContent = "Econuru Laundry Services - Business Report\n";
-    csvContent += `Report Date: ${new Date().toLocaleDateString()}\n`;
+    csvContent += `Report Date: ${formatKenyaDate(new Date())} (Kenya time)\n`;
     csvContent += `Period: Calendar year ${selectedYear}\n\n`;
 
     // 1. SALES SUMMARY
