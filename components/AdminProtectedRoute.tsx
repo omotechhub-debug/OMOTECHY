@@ -51,6 +51,7 @@ export default function AdminProtectedRoute({
     if (path.startsWith('/admin/inventory-management')) return 'inventory-management';
     if (path.startsWith('/admin/inventory')) return 'inventory';
     if (path.startsWith('/admin/social-media')) return 'social-media';
+    if (path.startsWith('/admin/repairs')) return 'repairs';
     if (path.startsWith('/admin/settings')) return 'settings';
     // Only map /admin/dashboard to 'dashboard', not /admin itself
     if (path === '/admin' || path === '/admin/') return '';

@@ -81,7 +81,15 @@ export async function POST(request: NextRequest) {
       let defaultPages: string[];
       let defaultPermissions: any[];
       
-      if (user.role === 'superadmin') {
+      if (user.role === 'repairs') {
+        defaultPages = ['repairs'];
+        defaultPermissions = [{
+          page: 'repairs',
+          canView: true,
+          canEdit: true,
+          canDelete: false,
+        }];
+      } else if (user.role === 'superadmin') {
         // Superadmin can only access Inventory, Inventory Management, Stations, and Services
         defaultPages = ['inventory', 'inventory-management', 'stations', 'services'];
         defaultPermissions = defaultPages.map(page => ({

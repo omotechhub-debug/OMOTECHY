@@ -7,7 +7,7 @@ async function updateUserPermissions(request: NextRequest) {
   try {
     await connectDB();
     
-    const { userId, pagePermissions } = await request.json();
+    const { userId, pagePermissions, repairsAccess } = await request.json();
 
     if (!userId) {
       return NextResponse.json(
@@ -34,10 +34,31 @@ async function updateUserPermissions(request: NextRequest) {
       }
     }
 
-    // Find and update user
+    const existing = await User.findById(userId).select('role');
+    if (!existing) {
+      return NextResponse.json(
+        { error: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    const update: { pagePermissions: unknown; role?: string; approved?: boolean } = { pagePermissions };
+    if (existing.role !== 'superadmin') {
+      if (repairsAccess === 'only') {
+        update.role = 'repairs';
+        update.approved = true;
+      } else if (repairsAccess === 'also' && existing.role === 'repairs') {
+        update.role = 'admin';
+        update.approved = true;
+      } else if (repairsAccess === 'none' && existing.role === 'repairs') {
+        update.role = 'admin';
+        update.approved = true;
+      }
+    }
+
     const user = await User.findByIdAndUpdate(
       userId,
-      { pagePermissions },
+      update,
       { new: true }
     ).select('-password');
 

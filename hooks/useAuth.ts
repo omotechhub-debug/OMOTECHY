@@ -14,7 +14,7 @@ interface User {
   id: string;
   name: string;
   email: string;
-  role: 'superadmin' | 'admin' | 'manager' | 'user';
+  role: 'superadmin' | 'admin' | 'manager' | 'repairs' | 'user';
   isActive: boolean;
   approved: boolean;
   pagePermissions: IPagePermission[];
@@ -297,7 +297,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refreshUserData,
     isLoading,
     isAuthenticated: !!user && !!token,
-    isAdmin: user?.role === 'admin' || user?.role === 'superadmin' || user?.role === 'manager',
+    isAdmin: user?.role === 'admin' || user?.role === 'superadmin' || user?.role === 'manager' || user?.role === 'repairs',
     isSuperAdmin: user?.role === 'superadmin',
     isManager: user?.role === 'manager',
   };

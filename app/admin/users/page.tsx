@@ -33,7 +33,7 @@ interface User {
   id: string;
   name: string;
   email: string;
-  role: 'superadmin' | 'admin' | 'manager' | 'user';
+  role: 'superadmin' | 'admin' | 'manager' | 'repairs' | 'user';
   isActive: boolean;
   approved: boolean;
   reasonForAdminAccess?: string;
@@ -343,7 +343,7 @@ export default function UserManagement() {
     setSelectedUser(null);
   };
 
-  const handleSavePermissions = async (userId: string, permissions: any[]) => {
+  const handleSavePermissions = async (userId: string, permissions: any[], repairsAccess: 'none' | 'also' | 'only' = 'none') => {
     try {
       const response = await fetch('/api/users/permissions', {
         method: 'PATCH',
@@ -351,11 +351,11 @@ export default function UserManagement() {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ userId, pagePermissions: permissions }),
+        body: JSON.stringify({ userId, pagePermissions: permissions, repairsAccess }),
       });
       const data = await response.json();
       if (data.success) {
-        setUsers(prev => prev.map(user => user.id === userId ? { ...user, pagePermissions: data.user.pagePermissions } : user));
+        setUsers(prev => prev.map(user => user.id === userId ? { ...user, pagePermissions: data.user.pagePermissions, role: data.user.role } : user));
       } else {
         throw new Error(data.error || 'Failed to update permissions');
       }
@@ -535,6 +535,13 @@ export default function UserManagement() {
               Managers
             </Button>
             <Button
+              variant={filterRole === "repairs" ? "default" : "outline"}
+              onClick={() => setFilterRole("repairs")}
+              size="sm"
+            >
+              Repairs
+            </Button>
+            <Button
               variant={filterRole === "user" ? "default" : "outline"}
               onClick={() => setFilterRole("user")}
               size="sm"
@@ -614,9 +621,10 @@ export default function UserManagement() {
                             user.role === 'manager' ? 'outline' : 
                             'outline'
                           }>
-                            {user.role === 'superadmin' ? 'Super Admin' : 
-                             user.role === 'admin' ? 'Admin' : 
-                             user.role === 'manager' ? 'Manager' : 
+                            {user.role === 'superadmin' ? 'Super Admin' :
+                             user.role === 'admin' ? 'Admin' :
+                             user.role === 'manager' ? 'Manager' :
+                             user.role === 'repairs' ? 'Repairs' :
                              'User'}
                           </Badge>
                         {user.station && (

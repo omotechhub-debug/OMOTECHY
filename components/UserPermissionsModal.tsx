@@ -27,7 +27,7 @@ interface UserPermissionsModalProps {
   user: User | null;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (userId: string, permissions: PagePermission[]) => Promise<void>;
+  onSave: (userId: string, permissions: PagePermission[], repairsAccess: 'none' | 'also' | 'only') => Promise<void>;
 }
 
 const PAGE_LABELS: { [key: string]: string } = {
@@ -46,7 +46,8 @@ const PAGE_LABELS: { [key: string]: string } = {
   'mpesa-transactions': 'M-Pesa Transactions',
   settings: 'Settings',
   sms: 'SMS Settings',
-  'social-media': 'Social Media'
+  'social-media': 'Social Media',
+  repairs: 'Repairs'
 };
 
 const PAGE_DESCRIPTIONS: { [key: string]: string } = {
@@ -65,7 +66,8 @@ const PAGE_DESCRIPTIONS: { [key: string]: string } = {
   'mpesa-transactions': 'Manage M-Pesa payment transactions',
   settings: 'System configuration and settings',
   sms: 'Configure TXTLINK SMS API key and sender ID (superadmin only)',
-  'social-media': 'Manage social media links for website footer'
+  'social-media': 'Manage social media links for website footer',
+  repairs: 'Log devices, repair type, customer, and price'
 };
 
 // Default permissions for all pages
@@ -85,11 +87,13 @@ const DEFAULT_PERMISSIONS: PagePermission[] = [
   { page: 'mpesa-transactions', canView: true, canEdit: true, canDelete: false },
   { page: 'settings', canView: false, canEdit: false, canDelete: false },
   { page: 'sms', canView: false, canEdit: false, canDelete: false },
-  { page: 'social-media', canView: true, canEdit: true, canDelete: false }
+  { page: 'social-media', canView: true, canEdit: true, canDelete: false },
+  { page: 'repairs', canView: false, canEdit: false, canDelete: false }
 ];
 
 export default function UserPermissionsModal({ user, isOpen, onClose, onSave }: UserPermissionsModalProps) {
   const [permissions, setPermissions] = useState<PagePermission[]>([]);
+  const [repairsAccess, setRepairsAccess] = useState<'none' | 'also' | 'only'>('none');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -112,6 +116,10 @@ export default function UserPermissionsModal({ user, isOpen, onClose, onSave }: 
         return { ...defaultPerm };
       });
       setPermissions(userPermissions);
+      const repairsView = userPermissions.find((permission) => permission.page === 'repairs')?.canView;
+      if (user.role === 'repairs') setRepairsAccess('only');
+      else if (repairsView) setRepairsAccess('also');
+      else setRepairsAccess('none');
       setMessage('');
       setError('');
     }
@@ -130,8 +138,19 @@ export default function UserPermissionsModal({ user, isOpen, onClose, onSave }: 
     setError('');
     
     try {
-      await onSave(user.id, permissions);
-      setMessage('Permissions updated successfully!');
+      const nextPermissions = permissions.map((permission) => {
+        if (permission.page !== 'repairs') return permission;
+        if (repairsAccess === 'none') {
+          return { ...permission, canView: false, canEdit: false, canDelete: false };
+        }
+        return { ...permission, canView: true, canEdit: true };
+      });
+      await onSave(user.id, nextPermissions, repairsAccess);
+      setMessage(
+        repairsAccess === 'only'
+          ? 'Repairs portal saved. Ask them to log out and log in again.'
+          : 'Permissions updated successfully!'
+      );
       setTimeout(() => {
         onClose();
         setMessage('');
@@ -198,8 +217,37 @@ export default function UserPermissionsModal({ user, isOpen, onClose, onSave }: 
             </Alert>
           )}
 
+          {user.role !== 'superadmin' && (
+            <Card className="mb-6 border-blue-200 bg-blue-50">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">Repairs role</CardTitle>
+                <p className="text-sm text-gray-600">
+                  Choose how this person uses the repair desk. A repairs-only portal hides the rest of admin.
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {([
+                  ['none', 'No repairs access'],
+                  ['also', 'Can log repairs and keep their other admin pages'],
+                  ['only', 'Repairs portal only — they see just their own jobs'],
+                ] as const).map(([value, label]) => (
+                  <label key={value} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="repairs-access"
+                      checked={repairsAccess === value}
+                      onChange={() => setRepairsAccess(value)}
+                      disabled={loading}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {permissions.filter((permission) => permission.page !== 'sms').map((permission) => (
+            {permissions.filter((permission) => permission.page !== 'sms' && permission.page !== 'repairs').map((permission) => (
               <Card key={permission.page} className="border-2">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm font-medium flex items-center space-x-2">

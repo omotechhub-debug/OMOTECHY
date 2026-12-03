@@ -14,7 +14,7 @@ export interface IUser extends mongoose.Document {
   password?: string; // Optional for Google users
   googleId?: string; // Google OAuth ID
   authProvider: 'email' | 'google'; // Authentication provider
-  role: 'superadmin' | 'admin' | 'manager' | 'user';
+  role: 'superadmin' | 'admin' | 'manager' | 'repairs' | 'user';
   isActive: boolean;
   approved: boolean;
   reasonForAdminAccess?: string; // Reason provided when requesting admin access
@@ -44,7 +44,14 @@ const pagePermissionSchema = new mongoose.Schema<IPagePermission>({
       'testimonials',
       'promotions',
       'stations',
-      'settings'
+      'settings',
+      'mpesa-transactions',
+      'sms',
+      'social-media',
+      'inventory',
+      'inventory-management',
+      'ai-command-center',
+      'repairs'
     ]
   },
   canView: {
@@ -94,7 +101,7 @@ const userSchema = new mongoose.Schema<IUser>({
   },
   role: {
     type: String,
-    enum: ['superadmin', 'admin', 'manager', 'user'],
+    enum: ['superadmin', 'admin', 'manager', 'repairs', 'user'],
     default: 'user',
   },
   isActive: {

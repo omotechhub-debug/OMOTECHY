@@ -9,7 +9,7 @@ interface IUser {
   id: string;
   name: string;
   email: string;
-  role: 'superadmin' | 'admin' | 'manager' | 'user';
+  role: 'superadmin' | 'admin' | 'manager' | 'repairs' | 'user';
   isActive: boolean;
   approved: boolean;
   pagePermissions: IPagePermission[];
@@ -50,6 +50,10 @@ export function canViewPage(user: IUser | null, page: string): boolean {
 
   if (user.role === 'user') {
     return false;
+  }
+
+  if (user.role === 'repairs') {
+    return page === 'repairs';
   }
 
   if (user.role === 'manager') {
@@ -313,6 +317,7 @@ export const ADMIN_PAGES = {
   stations: { label: 'Stations', icon: 'Building', path: '/admin/stations' },
   'social-media': { label: 'Social Media', icon: 'MessageSquare', path: '/admin/social-media' },
   sms: { label: 'SMS Settings', icon: 'MessageSquare', path: '/admin/sms' },
+  repairs: { label: 'Repairs', icon: 'Wrench', path: '/admin/repairs' },
   'ai-command-center': { label: 'OMOTECH AI', icon: 'Sparkles', path: '/admin/ai-command-center' },
 } as const;
 

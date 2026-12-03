@@ -60,6 +60,7 @@ export default function AdminPageProtection({
       'dashboard': 'Dashboard',
       'ai-command-center': 'OMOTECH AI',
       'sms': 'SMS Settings',
+      'repairs': 'Repairs',
     }
     
     return pageNameMap[adminPage] || adminPage

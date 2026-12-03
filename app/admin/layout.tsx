@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { useState, useEffect } from "react"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import Script from "next/script"
 import { motion, AnimatePresence } from "framer-motion"
 import {
@@ -31,6 +31,7 @@ import {
   Clock,
   Smartphone,
   Sparkles,
+  Wrench,
 } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -46,6 +47,7 @@ function AdminLayoutContent({
   children: React.ReactNode
 }>) {
   const pathname = usePathname()
+  const router = useRouter()
   const { logout, user } = useAuth()
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
@@ -56,6 +58,13 @@ function AdminLayoutContent({
   useEffect(() => {
     setIsMobileSidebarOpen(false)
   }, [pathname])
+
+  useEffect(() => {
+    const onAuthScreen = pathname === '/admin/login' || pathname === '/admin/signup' || pathname === '/admin/pending-approval'
+    if (user?.role === 'repairs' && pathname && pathname !== '/admin/repairs' && !onAuthScreen) {
+      router.replace('/admin/repairs')
+    }
+  }, [user?.role, pathname, router])
 
   // Handle responsive behavior
   useEffect(() => {
@@ -112,6 +121,7 @@ function AdminLayoutContent({
     MessageSquare,
     Tag,
     Sparkles,
+    Wrench,
   }
 
   // Get navigation items based on user permissions
