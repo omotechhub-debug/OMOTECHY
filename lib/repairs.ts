@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
 import { requireAuth } from '@/lib/auth';
-import { kenyaDateKey } from '@/lib/kenya-time';
+import { formatKenyaDate, formatKenyaDateTime, kenyaDateKey } from '@/lib/kenya-time';
 import type { RepairPaymentStatus, RepairStatus } from '@/lib/models/RepairJob';
 
 export const REPAIR_TYPES = [
@@ -26,6 +26,88 @@ export const REPAIR_STATUSES: RepairStatus[] = [
   'collected',
   'cancelled',
 ];
+
+export const TECHNICIAN_SHARE = 0.4;
+
+export function technicianShareKes(amountPaid: number) {
+  return Math.round(Math.max(0, Number(amountPaid) || 0) * TECHNICIAN_SHARE);
+}
+
+export function presentRepair(job: {
+  _id: unknown;
+  repairNumber: string;
+  item: string;
+  repairType: string;
+  problem?: string;
+  workDone?: string;
+  customerName: string;
+  customerPhone?: string;
+  equipmentType?: string;
+  brand?: string;
+  modelName?: string;
+  serialNumber?: string;
+  devicePassword?: string;
+  accessories?: string;
+  deleteFiles?: string;
+  warranty?: string;
+  fixChoice?: string;
+  price: number;
+  amountPaid?: number;
+  paymentStatus: string;
+  status: string;
+  notes?: string;
+  imageUrl?: string;
+  technicianId: unknown;
+  technicianName: string;
+  technicianEmail?: string;
+  technicianPaidOut?: number;
+  loggedAt: Date;
+  readyAt?: Date;
+  collectedAt?: Date;
+}) {
+  const price = Number(job.price) || 0;
+  const amountPaid = Number(job.amountPaid) || 0;
+  const technicianShare = technicianShareKes(amountPaid);
+  const technicianPaidOut = Math.min(technicianShare, Math.max(0, Number(job.technicianPaidOut) || 0));
+  return {
+    id: String(job._id),
+    repairNumber: job.repairNumber,
+    item: job.item,
+    repairType: job.repairType,
+    problem: job.problem || '',
+    workDone: job.workDone || '',
+    customerName: job.customerName,
+    customerPhone: job.customerPhone || '',
+    equipmentType: job.equipmentType || '',
+    brand: job.brand || '',
+    modelName: job.modelName || '',
+    serialNumber: job.serialNumber || '',
+    devicePassword: job.devicePassword || '',
+    accessories: job.accessories || '',
+    deleteFiles: job.deleteFiles || '',
+    warranty: job.warranty || '',
+    fixChoice: job.fixChoice || '',
+    price,
+    amountPaid,
+    balance: Math.max(0, price - amountPaid),
+    technicianShare,
+    technicianPaidOut,
+    technicianDue: Math.max(0, technicianShare - technicianPaidOut),
+    shopShare: Math.max(0, amountPaid - technicianShare),
+    paymentStatus: job.paymentStatus,
+    status: job.status,
+    notes: job.notes || '',
+    imageUrl: job.imageUrl || '',
+    technicianId: String(job.technicianId),
+    technicianName: job.technicianName,
+    technicianEmail: job.technicianEmail || '',
+    loggedAt: job.loggedAt,
+    loggedAtLabel: formatKenyaDateTime(job.loggedAt),
+    loggedAtDate: formatKenyaDate(job.loggedAt),
+    readyAtLabel: job.readyAt ? formatKenyaDateTime(job.readyAt) : '',
+    collectedAtLabel: job.collectedAt ? formatKenyaDateTime(job.collectedAt) : '',
+  };
+}
 
 export function repairPaymentStatus(price: number, amountPaid: number): RepairPaymentStatus {
   const asked = Math.max(0, Number(price) || 0);

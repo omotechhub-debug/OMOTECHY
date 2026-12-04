@@ -1,57 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import RepairJob, { RepairStatus } from '@/lib/models/RepairJob';
-import { formatKenyaDateTime } from '@/lib/kenya-time';
-import { isRepairActor, loadRepairActor, REPAIR_STATUSES, repairPaymentStatus } from '@/lib/repairs';
-
-function present(job: {
-  _id: unknown;
-  repairNumber: string;
-  item: string;
-  repairType: string;
-  problem?: string;
-  workDone?: string;
-  customerName: string;
-  customerPhone?: string;
-  price: number;
-  amountPaid?: number;
-  paymentStatus: string;
-  status: string;
-  notes?: string;
-  imageUrl?: string;
-  technicianId: unknown;
-  technicianName: string;
-  technicianEmail?: string;
-  loggedAt: Date;
-  readyAt?: Date;
-  collectedAt?: Date;
-}) {
-  const price = Number(job.price) || 0;
-  const amountPaid = Number(job.amountPaid) || 0;
-  return {
-    id: String(job._id),
-    repairNumber: job.repairNumber,
-    item: job.item,
-    repairType: job.repairType,
-    problem: job.problem || '',
-    workDone: job.workDone || '',
-    customerName: job.customerName,
-    customerPhone: job.customerPhone || '',
-    price,
-    amountPaid,
-    balance: Math.max(0, price - amountPaid),
-    paymentStatus: job.paymentStatus,
-    status: job.status,
-    notes: job.notes || '',
-    imageUrl: job.imageUrl || '',
-    technicianId: String(job.technicianId),
-    technicianName: job.technicianName,
-    technicianEmail: job.technicianEmail || '',
-    loggedAt: job.loggedAt,
-    loggedAtLabel: formatKenyaDateTime(job.loggedAt),
-    readyAtLabel: job.readyAt ? formatKenyaDateTime(job.readyAt) : '',
-    collectedAtLabel: job.collectedAt ? formatKenyaDateTime(job.collectedAt) : '',
-  };
-}
+import { isRepairActor, loadRepairActor, presentRepair, REPAIR_STATUSES, repairPaymentStatus } from '@/lib/repairs';
 
 export async function PATCH(
   request: NextRequest,
@@ -97,7 +46,7 @@ export async function PATCH(
   job.paymentStatus = repairPaymentStatus(job.price, job.amountPaid || 0);
   await job.save();
 
-  return NextResponse.json({ success: true, repair: present(job) });
+  return NextResponse.json({ success: true, repair: presentRepair(job) });
 }
 
 export async function DELETE(

@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { v2 as cloudinary } from 'cloudinary';
 import RepairJob from '@/lib/models/RepairJob';
+import RepairPayout from '@/lib/models/RepairPayout';
 import { formatKenyaDateTime } from '@/lib/kenya-time';
 import {
   isRepairActor,
   loadRepairActor,
   nextRepairNumber,
+  presentRepair,
   repairPaymentStatus,
   REPAIR_TYPES,
 } from '@/lib/repairs';
@@ -16,53 +18,28 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
-function present(job: {
+function presentPayout(payout: {
   _id: unknown;
-  repairNumber: string;
-  item: string;
-  repairType: string;
-  problem?: string;
-  workDone?: string;
-  customerName: string;
-  customerPhone?: string;
-  price: number;
-  amountPaid?: number;
-  paymentStatus: string;
-  status: string;
-  notes?: string;
-  imageUrl?: string;
   technicianId: unknown;
   technicianName: string;
-  technicianEmail?: string;
-  loggedAt: Date;
-  readyAt?: Date;
-  collectedAt?: Date;
+  amount: number;
+  clearedAt: Date;
+  clearedByName?: string;
+  jobs?: Array<{ repairNumber: string; customerName?: string; amountPaid?: number; shareCleared?: number }>;
 }) {
-  const price = Number(job.price) || 0;
-  const amountPaid = Number(job.amountPaid) || 0;
   return {
-    id: String(job._id),
-    repairNumber: job.repairNumber,
-    item: job.item,
-    repairType: job.repairType,
-    problem: job.problem || '',
-    workDone: job.workDone || '',
-    customerName: job.customerName,
-    customerPhone: job.customerPhone || '',
-    price,
-    amountPaid,
-    balance: Math.max(0, price - amountPaid),
-    paymentStatus: job.paymentStatus,
-    status: job.status,
-    notes: job.notes || '',
-    imageUrl: job.imageUrl || '',
-    technicianId: String(job.technicianId),
-    technicianName: job.technicianName,
-    technicianEmail: job.technicianEmail || '',
-    loggedAt: job.loggedAt,
-    loggedAtLabel: formatKenyaDateTime(job.loggedAt),
-    readyAtLabel: job.readyAt ? formatKenyaDateTime(job.readyAt) : '',
-    collectedAtLabel: job.collectedAt ? formatKenyaDateTime(job.collectedAt) : '',
+    id: String(payout._id),
+    technicianId: String(payout.technicianId),
+    technicianName: payout.technicianName,
+    amount: Number(payout.amount) || 0,
+    clearedAtLabel: formatKenyaDateTime(payout.clearedAt),
+    clearedByName: payout.clearedByName || '',
+    jobs: (payout.jobs || []).map((job) => ({
+      repairNumber: job.repairNumber,
+      customerName: job.customerName || '',
+      amountPaid: Number(job.amountPaid) || 0,
+      shareCleared: Number(job.shareCleared) || 0,
+    })),
   };
 }
 
@@ -90,11 +67,15 @@ export async function GET(request: NextRequest) {
   if (!isRepairActor(actor)) return actor;
 
   const query = actor.role === 'superadmin' ? {} : { technicianId: actor._id };
-  const jobs = await RepairJob.find(query).sort({ loggedAt: -1 }).limit(500).lean();
+  const [jobs, payouts] = await Promise.all([
+    RepairJob.find(query).sort({ loggedAt: -1 }).limit(500).lean(),
+    RepairPayout.find(query).sort({ clearedAt: -1 }).limit(200).lean(),
+  ]);
   return NextResponse.json({
     success: true,
     scope: actor.role === 'superadmin' ? 'all' : 'mine',
-    repairs: jobs.map(present),
+    repairs: jobs.map(presentRepair),
+    payouts: payouts.map(presentPayout),
   });
 }
 
@@ -111,6 +92,15 @@ export async function POST(request: NextRequest) {
     const workDone = String(form.get('workDone') || '').trim();
     const customerName = String(form.get('customerName') || '').trim();
     const customerPhone = String(form.get('customerPhone') || '').trim();
+    const equipmentType = String(form.get('equipmentType') || '').trim();
+    const brand = String(form.get('brand') || '').trim();
+    const modelName = String(form.get('modelName') || '').trim();
+    const serialNumber = String(form.get('serialNumber') || '').trim();
+    const devicePassword = String(form.get('devicePassword') || '').trim();
+    const accessories = String(form.get('accessories') || '').trim();
+    const deleteFiles = String(form.get('deleteFiles') || '').trim();
+    const warranty = String(form.get('warranty') || '').trim();
+    const fixChoice = String(form.get('fixChoice') || '').trim();
     const notes = String(form.get('notes') || '').trim();
     const price = Number(form.get('price'));
     const amountPaid = Math.max(0, Number(form.get('amountPaid')) || 0);
@@ -143,6 +133,15 @@ export async function POST(request: NextRequest) {
       workDone,
       customerName,
       customerPhone,
+      equipmentType,
+      brand,
+      modelName,
+      serialNumber,
+      devicePassword,
+      accessories,
+      deleteFiles,
+      warranty,
+      fixChoice,
       price,
       amountPaid,
       paymentStatus: repairPaymentStatus(price, amountPaid),
@@ -155,7 +154,7 @@ export async function POST(request: NextRequest) {
       loggedAt: new Date(),
     });
 
-    return NextResponse.json({ success: true, repair: present(job) }, { status: 201 });
+    return NextResponse.json({ success: true, repair: presentRepair(job) }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not save the repair';
     return NextResponse.json({ success: false, error: message }, { status: 500 });

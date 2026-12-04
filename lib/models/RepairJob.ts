@@ -11,6 +11,15 @@ export interface IRepairJob extends Document {
   workDone: string;
   customerName: string;
   customerPhone: string;
+  equipmentType: string;
+  brand: string;
+  modelName: string;
+  serialNumber: string;
+  devicePassword: string;
+  accessories: string;
+  deleteFiles: string;
+  warranty: string;
+  fixChoice: string;
   price: number;
   amountPaid: number;
   paymentStatus: RepairPaymentStatus;
@@ -20,6 +29,7 @@ export interface IRepairJob extends Document {
   technicianId: mongoose.Types.ObjectId;
   technicianName: string;
   technicianEmail: string;
+  technicianPaidOut: number;
   loggedAt: Date;
   readyAt?: Date;
   collectedAt?: Date;
@@ -35,6 +45,15 @@ const RepairJobSchema = new Schema<IRepairJob>({
   workDone: { type: String, default: '', trim: true },
   customerName: { type: String, required: true, trim: true },
   customerPhone: { type: String, default: '', trim: true },
+  equipmentType: { type: String, default: '', trim: true },
+  brand: { type: String, default: '', trim: true },
+  modelName: { type: String, default: '', trim: true },
+  serialNumber: { type: String, default: '', trim: true },
+  devicePassword: { type: String, default: '', trim: true },
+  accessories: { type: String, default: '', trim: true },
+  deleteFiles: { type: String, default: '', trim: true },
+  warranty: { type: String, default: '', trim: true },
+  fixChoice: { type: String, default: '', trim: true },
   price: { type: Number, required: true, min: 0 },
   amountPaid: { type: Number, default: 0, min: 0 },
   paymentStatus: { type: String, enum: ['unpaid', 'partial', 'paid'], default: 'unpaid' },
@@ -48,6 +67,7 @@ const RepairJobSchema = new Schema<IRepairJob>({
   technicianId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   technicianName: { type: String, required: true, trim: true },
   technicianEmail: { type: String, default: '', trim: true },
+  technicianPaidOut: { type: Number, default: 0, min: 0 },
   loggedAt: { type: Date, required: true, default: Date.now, index: true },
   readyAt: { type: Date },
   collectedAt: { type: Date },
