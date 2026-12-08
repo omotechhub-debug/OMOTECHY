@@ -25,6 +25,7 @@ export type WorkOrderInput = {
 }
 
 const INK = rgb(0.08, 0.1, 0.16)
+const WHITE = rgb(1, 1, 1)
 const PURPLE = rgb(91 / 255, 33 / 255, 182 / 255)
 const NAVY = rgb(0.149, 0.235, 0.486)
 
@@ -51,12 +52,23 @@ function fit(font: PDFFont, text: string, size: number, maxWidth: number) {
   return `${value}...`
 }
 
-function write(page: PDFPage, font: PDFFont, text: string, x: number, baselineFromTop: number, size: number, maxWidth?: number) {
+function write(page: PDFPage, font: PDFFont, text: string, x: number, baselineFromTop: number, size: number, maxWidth?: number, clearDots = false) {
   const value = maxWidth ? fit(font, text, size, maxWidth) : plain(text)
   if (!value) return
+  const baseline = page.getHeight() - baselineFromTop
+  if (clearDots) {
+    const width = font.widthOfTextAtSize(value, size)
+    page.drawRectangle({
+      x: x - 3.5,
+      y: baseline - 2.2,
+      width: width + 7,
+      height: size + 3,
+      color: WHITE,
+    })
+  }
   page.drawText(value, {
     x,
-    y: page.getHeight() - baselineFromTop,
+    y: clearDots ? baseline + 2.6 : baseline,
     size,
     font,
     color: INK,
@@ -64,10 +76,20 @@ function write(page: PDFPage, font: PDFFont, text: string, x: number, baselineFr
 }
 
 function mark(page: PDFPage, font: PDFFont, x0: number, baselineFromTop: number) {
+  const size = 11
+  const x = x0 + 2
+  const baseline = page.getHeight() - baselineFromTop
+  page.drawRectangle({
+    x: x - 2,
+    y: baseline - 2,
+    width: 16,
+    height: 14,
+    color: WHITE,
+  })
   page.drawText('X', {
-    x: x0 + 6,
-    y: page.getHeight() - baselineFromTop + 1,
-    size: 12,
+    x,
+    y: baseline + 2.4,
+    size,
     font,
     color: INK,
   })
@@ -96,7 +118,7 @@ function wrapOnto(page: PDFPage, font: PDFFont, text: string, x: number, rulesFr
   lines.slice(0, room).forEach((row, rowIndex) => {
     const overflow = rowIndex === room - 1 && lines.length > room
     const shown = overflow ? lines.slice(rowIndex).join(' ') : row
-    write(page, font, shown, x, rulesFromTop[rowIndex] - 3, size, overflow ? widthAt(rowIndex) : undefined)
+    write(page, font, shown, x, rulesFromTop[rowIndex] - 6, size, overflow ? widthAt(rowIndex) : undefined)
   })
 }
 
@@ -177,11 +199,11 @@ export async function buildRepairWorkOrderPdf(repair: WorkOrderInput, template?:
   const [page, terms] = pdf.getPages()
   const date = repair.loggedAtDate || repair.loggedAtLabel || ''
 
-  write(page, font, repair.customerName, 128, 123.2, 11, 440)
-  write(page, font, repair.customerName, 128, 163.6, 11, 440)
-  write(page, font, date, 360, 203.6, 11, 210)
-  write(page, font, repair.customerPhone, 314, 229.7, 11, 250)
-  write(page, font, repair.devicePassword || 'None', 48, 276, 11, 510)
+  write(page, font, repair.customerName, 129, 123.2, 11, 430, true)
+  write(page, font, repair.customerName, 127, 163.6, 11, 430, true)
+  write(page, font, date, 359, 203.6, 11, 200, true)
+  write(page, font, repair.customerPhone, 312, 229.7, 11, 240, true)
+  write(page, font, repair.devicePassword || 'None', 48, 270, 11, 510)
 
   const equipment = equipmentKey(repair.equipmentType)
   const equipmentGaps: Record<string, [number, number]> = {
@@ -195,9 +217,9 @@ export async function buildRepairWorkOrderPdf(repair: WorkOrderInput, template?:
     mark(page, font, equipmentGaps[equipment][0], 306.4)
   }
 
-  write(page, font, repair.brand, 74, 334.3, 10, 108)
-  write(page, font, repair.modelName, 342, 334.3, 10, 230)
-  write(page, font, repair.serialNumber, 82, 361.6, 10, 380)
+  write(page, font, repair.brand, 74, 334.3, 10, 100, true)
+  write(page, font, repair.modelName, 341, 334.3, 10, 220, true)
+  write(page, font, repair.serialNumber, 82, 361.6, 10, 370, true)
 
   const problem = [repair.repairType, repair.item, repair.problem].map(plain).filter(Boolean).join('. ')
   const work = plain(repair.workDone)
@@ -211,12 +233,13 @@ export async function buildRepairWorkOrderPdf(repair: WorkOrderInput, template?:
     48,
     [398.6, 416.3, 434.5, 453.9],
     520,
+    9,
   )
 
   if (repair.deleteFiles === 'yes') mark(page, font, 240.1, 610.5)
   if (repair.deleteFiles === 'no') mark(page, font, 343.2, 610.5)
 
-  wrapOnto(page, font, repair.accessories, 48, [662.6, 687.2], [520, 250])
+  wrapOnto(page, font, repair.accessories, 48, [662.6, 687.2], [520, 250], 9)
 
   if (repair.warranty === 'yes') mark(page, font, 270.7, 718.4)
   if (repair.warranty === 'no') mark(page, font, 358.7, 718.4)
@@ -231,7 +254,7 @@ export async function buildRepairWorkOrderPdf(repair: WorkOrderInput, template?:
   const moneyLine = repair.amountPaid
     ? `${price}   Paid ${paid}   Balance ${balance}`
     : price
-  write(page, font, moneyLine, 64, 777.4, 10, 270)
+  write(page, font, moneyLine, 64, 777.4, 10, 260, true)
 
   jobNumber(page, font, repair.repairNumber)
   if (terms) jobNumber(terms, font, repair.repairNumber)
