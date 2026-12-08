@@ -1,13 +1,21 @@
 "use client"
 
 import { useEffect, useState } from 'react'
-import { useAuth } from '@/hooks/useAuth'
+import { AuthProvider, useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 
 type Features = { omotechAi: boolean; repairs: boolean }
 
 export default function ServerPage() {
+  return (
+    <AuthProvider>
+      <ServerControls />
+    </AuthProvider>
+  )
+}
+
+function ServerControls() {
   const { token, user, isLoading } = useAuth()
   const [features, setFeatures] = useState<Features>({ omotechAi: true, repairs: true })
   const [saving, setSaving] = useState('')
