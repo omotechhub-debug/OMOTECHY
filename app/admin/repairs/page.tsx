@@ -579,16 +579,16 @@ export default function RepairsPage() {
     setRepairs((current) => current.filter((item) => item.id !== repair.id))
   }
 
-  const fieldClass = 'flex h-12 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base'
+  const fieldClass = 'flex h-12 w-full min-w-0 rounded-xl border border-[#263C7C]/15 bg-white px-3 text-base text-[#263C7C] outline-none focus:ring-2 focus:ring-[#263C7C]/30'
 
   const repairForm = (
-    <Card className="overflow-hidden">
-      <button type="button" className="flex w-full items-center justify-between gap-3 px-4 py-4 text-left" onClick={() => setFormOpen((open) => !open)}>
+    <Card className="overflow-hidden rounded-2xl border-[#263C7C]/10 shadow-[0_8px_30px_rgba(38,60,124,0.08)]">
+      <button type="button" className="flex w-full items-center justify-between gap-3 bg-gradient-to-r from-[#F0F2FE] to-white px-4 py-4 text-left" onClick={() => setFormOpen((open) => !open)}>
         <span>
-          <span className="flex items-center gap-2 text-base font-semibold"><Plus className="h-5 w-5" /> New repair</span>
-          <span className="mt-1 block text-sm text-gray-500">Date and time are saved automatically. A photo is optional.</span>
+          <span className="flex items-center gap-2 text-base font-semibold text-[#263C7C]"><Plus className="h-5 w-5" /> New repair</span>
+          <span className="mt-1 block text-sm text-[#8B99B9]">Date and time are saved automatically. A photo is optional.</span>
         </span>
-        <ChevronDown className={`h-5 w-5 shrink-0 transition ${formOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`h-5 w-5 shrink-0 text-[#263C7C] transition ${formOpen ? 'rotate-180' : ''}`} />
       </button>
       {formOpen && (
         <CardContent className="border-t px-4 pb-4">
@@ -665,7 +665,7 @@ export default function RepairsPage() {
                 <option value="fix">Just fix it</option>
               </select>
             </div>
-            <div className="space-y-2 md:col-span-2 rounded-lg border bg-slate-50 p-3">
+            <div className="space-y-2 rounded-2xl border border-[#263C7C]/10 bg-[#F0F2FE] p-3 md:col-span-2">
               <Label>Parts from inventory</Label>
               <p className="text-xs text-gray-500">These prices are added to the bill and are not part of the 40% repair share.</p>
               <Input className="mt-2 h-12 bg-white text-base" value={partQuery} onChange={(event) => setPartQuery(event.target.value)} placeholder="Search stock by name" />
@@ -674,7 +674,7 @@ export default function RepairsPage() {
                   <button
                     key={item._id}
                     type="button"
-                    className="flex items-center justify-between gap-2 rounded-md border bg-white px-3 py-2 text-left"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[#263C7C]/10 bg-white px-3 py-3 text-left shadow-sm active:scale-[0.99]"
                     onClick={() => setParts((current) => {
                       const existing = current.find((part) => part.inventoryId === item._id)
                       if (existing) {
@@ -687,7 +687,7 @@ export default function RepairsPage() {
                       <span className="block truncate font-medium">{item.name}</span>
                       <span className="text-xs text-gray-500">{item.stock} in stock</span>
                     </span>
-                    <span className="shrink-0 font-semibold">{money.format(Number(item.price) || 0)}</span>
+                    <span className="shrink-0 font-semibold text-[#263C7C]">{money.format(Number(item.price) || 0)}</span>
                   </button>
                 ))}
               </div>
@@ -753,7 +753,7 @@ export default function RepairsPage() {
               {imagePreview && <img src={imagePreview} alt="Repair preview" className="h-24 w-24 rounded-md object-cover border" />}
             </div>
             <div className="flex items-end">
-              <Button type="submit" disabled={saving} className="h-12 w-full text-base">
+              <Button type="submit" disabled={saving} className="h-12 w-full bg-[#263C7C] text-base hover:bg-[#1d2f63]">
                 {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
                 Save repair
               </Button>
@@ -765,10 +765,10 @@ export default function RepairsPage() {
   )
 
   const jobCard = (repair: Repair) => (
-    <div key={repair.id} className="min-w-0 space-y-3 rounded-lg border p-3 sm:p-4">
+    <div key={repair.id} className="min-w-0 space-y-3 rounded-2xl border border-[#263C7C]/10 bg-white p-3 shadow-[0_8px_24px_rgba(38,60,124,0.06)] sm:p-4">
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <p className="break-words font-semibold text-gray-900">{repair.item}</p>
+          <p className="break-words text-lg font-semibold text-[#263C7C]">{repair.item}</p>
           <p className="break-words text-sm text-gray-600">{repair.repairType} · {repair.repairNumber}</p>
           <p className="break-words text-sm text-gray-600">{repair.customerName}{repair.customerPhone ? ` · ${repair.customerPhone}` : ''}</p>
           {isSuperAdmin && <p className="text-sm font-medium text-blue-800">Logged by {repair.technicianName}</p>}
@@ -812,7 +812,7 @@ export default function RepairsPage() {
           placeholder="Amount paid"
         />
         {repair.balance > 0 && (
-          <Button className="h-12 w-full sm:col-span-2" disabled={promptingId === repair.id} onClick={() => void promptMpesa(repair)}>
+          <Button className="h-12 w-full bg-[#1FC77A] text-[#06351f] hover:bg-[#19b36e] sm:col-span-2" disabled={promptingId === repair.id} onClick={() => void promptMpesa(repair)}>
             {promptingId === repair.id ? 'Waiting for M-Pesa...' : 'Prompt M-Pesa'}
           </Button>
         )}
@@ -833,15 +833,15 @@ export default function RepairsPage() {
 
   if (isSuperAdmin) {
     return (
-      <div className="min-h-screen overflow-x-hidden bg-slate-100">
-        <div className="bg-slate-950 px-4 py-5 text-white sm:px-6">
+      <div className="min-h-screen overflow-x-hidden bg-[#F0F2FE]">
+        <div className="bg-gradient-to-br from-[#263C7C] via-[#2d4a93] to-[#1FC77A] px-4 py-6 text-white sm:px-6">
           <div className="mx-auto flex max-w-6xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <p className="text-xs uppercase tracking-wide text-slate-400">Superadmin</p>
+              <p className="text-xs uppercase tracking-[0.18em] text-white/70">Superadmin</p>
               <h1 className="text-2xl font-bold">Repair oversight</h1>
-              <p className="text-sm text-slate-300">Who logged each job, the price they asked, and what is still unpaid.</p>
+              <p className="text-sm text-white/80">Who logged each job, the labour share to send, and what the client still owes.</p>
             </div>
-            <Button variant="secondary" className="h-12 w-full sm:w-auto" onClick={() => void load()} disabled={loading}>
+            <Button variant="secondary" className="h-12 w-full bg-white text-[#263C7C] hover:bg-[#F0F2FE] sm:w-auto" onClick={() => void load()} disabled={loading}>
               <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
             </Button>
           </div>
@@ -850,22 +850,22 @@ export default function RepairsPage() {
           {error && <Alert className="border-red-200 bg-red-50"><AlertDescription className="text-red-700">{error}</AlertDescription></Alert>}
           {notice && <Alert className="border-emerald-200 bg-emerald-50"><AlertDescription className="text-emerald-700">{notice}</AlertDescription></Alert>}
           <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-            <Card><CardContent className="p-3 sm:p-4"><p className="text-xs text-gray-500">Jobs</p><p className="text-xl font-bold sm:text-2xl">{visible.length}</p></CardContent></Card>
-            <Card><CardContent className="p-3 sm:p-4"><p className="text-xs text-gray-500">Still open</p><p className="text-xl font-bold sm:text-2xl">{totals.open}</p></CardContent></Card>
-            <Card><CardContent className="p-3 sm:p-4"><p className="text-xs text-gray-500">Price asked</p><p className="break-words text-lg font-bold sm:text-xl">{money.format(totals.price)}</p></CardContent></Card>
-            <Card><CardContent className="p-3 sm:p-4"><p className="text-xs text-gray-500">Still to collect</p><p className="break-words text-lg font-bold sm:text-xl">{money.format(totals.balance)}</p></CardContent></Card>
+            <Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-3 sm:p-4"><p className="text-xs text-[#8B99B9]">Jobs</p><p className="text-xl font-bold text-[#263C7C] sm:text-2xl">{visible.length}</p></CardContent></Card>
+            <Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-3 sm:p-4"><p className="text-xs text-[#8B99B9]">Still open</p><p className="text-xl font-bold text-[#263C7C] sm:text-2xl">{totals.open}</p></CardContent></Card>
+            <Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-3 sm:p-4"><p className="text-xs text-[#8B99B9]">Price asked</p><p className="break-words text-lg font-bold text-[#263C7C] sm:text-xl">{money.format(totals.price)}</p></CardContent></Card>
+            <Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-3 sm:p-4"><p className="text-xs text-[#8B99B9]">Still to collect</p><p className="break-words text-lg font-bold text-[#1FC77A] sm:text-xl">{money.format(totals.balance)}</p></CardContent></Card>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {team.map((person) => (
-              <div key={person.id} className={`rounded-lg border bg-white p-3 text-left ${technicianFilter === person.name ? 'border-slate-950 ring-2 ring-slate-950' : ''}`}>
+              <div key={person.id} className={`rounded-2xl border bg-white p-4 text-left shadow-sm ${technicianFilter === person.name ? 'border-[#263C7C] ring-2 ring-[#263C7C]/30' : 'border-white'}`}>
                 <button type="button" className="w-full text-left" onClick={() => setTechnicianFilter(technicianFilter === person.name ? 'all' : person.name)}>
-                  <p className="truncate font-semibold">{person.name}</p>
+                  <p className="truncate text-base font-semibold text-[#263C7C]">{person.name}</p>
                   <p className="text-sm text-gray-600">{person.jobs} jobs · {person.open} open</p>
                   <p className="text-sm">Client paid {money.format(person.clientPaid)}</p>
                   <p className="text-sm">Their 40% {money.format(person.share)} · shop keeps {money.format(Math.max(0, person.clientPaid - person.share))}</p>
-                  <p className="text-sm font-semibold text-amber-800">Send {money.format(person.due)}</p>
+                  <p className="text-sm font-semibold text-[#1d6b45]">Send {money.format(person.due)}</p>
                 </button>
-                <Button className="mt-2 h-11 w-full" disabled={person.due <= 0 || clearingId === person.id} onClick={() => void clearPayment(person.id, person.name, person.due)}>
+                <Button className="mt-3 h-11 w-full bg-[#263C7C] hover:bg-[#1d2f63]" disabled={person.due <= 0 || clearingId === person.id} onClick={() => void clearPayment(person.id, person.name, person.due)}>
                   {clearingId === person.id ? 'Clearing...' : person.due <= 0 ? 'Nothing to send' : `Clear ${money.format(person.due)}`}
                 </Button>
               </div>
@@ -913,33 +913,35 @@ export default function RepairsPage() {
   }
 
   return (
-    <div className="mx-auto min-h-screen max-w-3xl space-y-4 overflow-x-hidden bg-white px-3 py-4 pb-24 sm:px-6 sm:py-6">
-      <div className="flex items-start justify-between gap-3">
+    <div className="mx-auto min-h-screen max-w-3xl space-y-4 overflow-x-hidden bg-[#F0F2FE] px-3 py-4 pb-24 sm:px-6 sm:py-6">
+      <div className="rounded-2xl bg-gradient-to-br from-[#263C7C] to-[#1FC77A] p-4 text-white shadow-lg">
+        <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900">
-            <Wrench className="h-7 w-7 shrink-0 text-blue-700" />
+          <h1 className="flex items-center gap-2 text-2xl font-bold">
+            <Wrench className="h-7 w-7 shrink-0" />
             My repairs
           </h1>
-          <p className="mt-1 text-sm text-gray-600">Your jobs only. Open New repair when a customer brings an item.</p>
+          <p className="mt-1 text-sm text-white/85">Your jobs only. Open New repair when a customer brings an item.</p>
         </div>
-        <Button variant="outline" className="h-12 shrink-0" onClick={() => void load()} disabled={loading}>
+        <Button variant="outline" className="h-12 shrink-0 border-white/40 bg-white/15 text-white hover:bg-white/25" onClick={() => void load()} disabled={loading}>
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
         </Button>
+        </div>
       </div>
 
       {error && <Alert className="border-red-200 bg-red-50"><AlertDescription className="text-red-700">{error}</AlertDescription></Alert>}
       {notice && <Alert className="border-emerald-200 bg-emerald-50"><AlertDescription className="text-emerald-700">{notice}</AlertDescription></Alert>}
 
       <div className="grid grid-cols-2 gap-2">
-        <Card><CardContent className="p-3"><p className="text-xs text-gray-500">My jobs</p><p className="text-2xl font-bold">{visible.length}</p></CardContent></Card>
-        <Card><CardContent className="p-3"><p className="text-xs text-gray-500">Still open</p><p className="text-2xl font-bold">{totals.open}</p></CardContent></Card>
+        <Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-3"><p className="text-xs text-[#8B99B9]">My jobs</p><p className="text-2xl font-bold text-[#263C7C]">{visible.length}</p></CardContent></Card>
+        <Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-3"><p className="text-xs text-[#8B99B9]">Still open</p><p className="text-2xl font-bold text-[#263C7C]">{totals.open}</p></CardContent></Card>
       </div>
 
-      <Card className="border-emerald-200 bg-emerald-50">
-        <CardContent className="space-y-1 p-4">
-          <p className="text-sm font-semibold text-emerald-950">Money Omotech should send you</p>
-          <p className="text-3xl font-bold text-emerald-900">{money.format(myPay.due)}</p>
-          <p className="text-sm text-emerald-900">You keep 40% of what the client has paid. Already sent {money.format(myPay.sent)} of {money.format(myPay.share)}.</p>
+      <Card className="rounded-2xl border-0 bg-white shadow-sm">
+        <CardContent className="space-y-1 border-l-4 border-[#1FC77A] p-4">
+          <p className="text-sm font-semibold text-[#263C7C]">Money Omotech should send you</p>
+          <p className="text-3xl font-bold text-[#1d6b45]">{money.format(myPay.due)}</p>
+          <p className="text-sm text-[#4b5568]">40% of labour the client has paid. Parts are not included. Already sent {money.format(myPay.sent)} of {money.format(myPay.share)}.</p>
           {payouts.length > 0 && (
             <div className="space-y-1 pt-2">
               {payouts.map((payout) => (
