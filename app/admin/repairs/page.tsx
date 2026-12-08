@@ -1,7 +1,7 @@
 "use client"
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { Camera, ChevronDown, Download, Loader2, Plus, Printer, RefreshCw, Trash2, Wrench } from 'lucide-react'
+import { Camera, ChevronDown, Download, LayoutGrid, Loader2, Plus, Printer, RefreshCw, Table2, Trash2, Wrench } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -402,6 +402,7 @@ export default function RepairsPage() {
   const [statusFilter, setStatusFilter] = useState('all')
   const [search, setSearch] = useState('')
   const [formOpen, setFormOpen] = useState(false)
+  const [jobLayout, setJobLayout] = useState<'cards' | 'table'>('cards')
   const [form, setForm] = useState({
     item: '',
     repairType: 'Screen replacement',
@@ -1028,6 +1029,96 @@ export default function RepairsPage() {
     </div>
   )
 
+  const layoutToggle = (
+    <div className="inline-flex rounded-xl bg-[#F0F2FE] p-1">
+      <button type="button" className={`inline-flex h-10 items-center gap-1 rounded-lg px-3 text-sm font-semibold ${jobLayout === 'cards' ? 'bg-[#263C7C] text-white' : 'text-[#263C7C]'}`} onClick={() => setJobLayout('cards')}>
+        <LayoutGrid className="h-4 w-4" /> Cards
+      </button>
+      <button type="button" className={`inline-flex h-10 items-center gap-1 rounded-lg px-3 text-sm font-semibold ${jobLayout === 'table' ? 'bg-[#263C7C] text-white' : 'text-[#263C7C]'}`} onClick={() => setJobLayout('table')}>
+        <Table2 className="h-4 w-4" /> Table
+      </button>
+    </div>
+  )
+
+  const jobTable = (
+    <div className="overflow-x-auto rounded-2xl border border-[#263C7C]/10 bg-white">
+      <table className="w-full min-w-[920px] text-left text-sm">
+        <thead className="bg-[#263C7C] text-white">
+          <tr>
+            <th className="px-3 py-3 font-semibold">Job</th>
+            <th className="px-3 py-3 font-semibold">Customer</th>
+            {isSuperAdmin && <th className="px-3 py-3 font-semibold">Technician</th>}
+            <th className="px-3 py-3 font-semibold">Repair</th>
+            <th className="px-3 py-3 font-semibold">Total</th>
+            <th className="px-3 py-3 font-semibold">Paid</th>
+            <th className="px-3 py-3 font-semibold">Balance</th>
+            <th className="px-3 py-3 font-semibold">40% due</th>
+            <th className="px-3 py-3 font-semibold">Status</th>
+            <th className="px-3 py-3 font-semibold">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {visible.map((repair) => (
+            <tr key={repair.id} className="border-t border-[#263C7C]/10 align-top">
+              <td className="px-3 py-3">
+                <p className="font-semibold text-[#263C7C]">{repair.repairNumber}</p>
+                <p className="text-xs text-gray-500">{repair.loggedAtLabel}</p>
+              </td>
+              <td className="px-3 py-3">
+                <p>{repair.customerName}</p>
+                <p className="text-xs text-gray-500">{repair.customerPhone}</p>
+              </td>
+              {isSuperAdmin && <td className="px-3 py-3">{repair.technicianName}</td>}
+              <td className="px-3 py-3">
+                <p>{repair.item}</p>
+                <p className="text-xs text-gray-500">{repair.repairType}</p>
+              </td>
+              <td className="px-3 py-3">{money.format(repair.price)}</td>
+              <td className="px-3 py-3">{money.format(repair.amountPaid)}</td>
+              <td className="px-3 py-3">{money.format(repair.balance)}</td>
+              <td className="px-3 py-3">{money.format(repair.technicianDue || 0)}</td>
+              <td className="px-3 py-3">
+                <select className="h-10 rounded-lg border border-[#263C7C]/15 px-2" value={repair.status} onChange={(event) => void updateRepair(repair, { status: event.target.value })}>
+                  {STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
+                </select>
+              </td>
+              <td className="px-3 py-3">
+                <div className="flex flex-wrap gap-1">
+                  <Button size="sm" variant="outline" onClick={() => beginEdit(repair)}>Edit</Button>
+                  {repair.balance > 0 && <Button size="sm" className="bg-[#1FC77A] text-[#06351f] hover:bg-[#19b36e]" onClick={() => { setPayFor(repair); setPayPhone(repair.customerPhone || ''); setPayMode('full'); setPayAmount(String(repair.balance)) }}>M-Pesa</Button>}
+                  <Button size="sm" variant="outline" onClick={() => printClaimTicket(repair)}>Print</Button>
+                  <Button size="sm" variant="outline" onClick={() => void downloadClaimTicket(repair).catch(() => window.alert('Could not download the ticket. Try again.'))}>PDF</Button>
+                  {isSuperAdmin && <Button size="sm" variant="outline" className="text-red-600" onClick={() => void removeRepair(repair)}>Delete</Button>}
+                </div>
+                {payFor?.id === repair.id && (
+                  <div className="mt-2 w-64 space-y-2 rounded-xl bg-[#F0F2FE] p-2">
+                    <Input className="h-10 bg-white" value={payPhone} onChange={(event) => setPayPhone(event.target.value)} placeholder="07..." />
+                    <div className="grid grid-cols-2 gap-1">
+                      <button type="button" className={`h-9 rounded-lg text-xs font-semibold ${payMode === 'full' ? 'bg-[#263C7C] text-white' : 'bg-white'}`} onClick={() => { setPayMode('full'); setPayAmount(String(repair.balance)) }}>Full</button>
+                      <button type="button" className={`h-9 rounded-lg text-xs font-semibold ${payMode === 'partial' ? 'bg-[#263C7C] text-white' : 'bg-white'}`} onClick={() => setPayMode('partial')}>Partial</button>
+                    </div>
+                    {payMode === 'partial' && <Input className="h-10 bg-white" inputMode="decimal" value={payAmount} onChange={(event) => setPayAmount(event.target.value)} placeholder="Amount" />}
+                    <Button size="sm" className="w-full bg-[#1FC77A] text-[#06351f]" disabled={promptingId === repair.id} onClick={() => void promptMpesa(repair, payPhone, payMode, payAmount)}>
+                      {promptingId === repair.id ? 'Waiting...' : 'Send prompt'}
+                    </Button>
+                  </div>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+
+  const jobList = loading ? (
+    <div className="flex items-center gap-2 text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading repairs...</div>
+  ) : visible.length === 0 ? (
+    <p className="text-sm text-gray-500">No repairs to show.</p>
+  ) : jobLayout === 'cards' ? (
+    <div className="space-y-3">{visible.map(jobCard)}</div>
+  ) : jobTable
+
   if (isSuperAdmin) {
     return (
       <div className="min-h-screen overflow-x-hidden bg-[#F0F2FE]">
@@ -1084,9 +1175,12 @@ export default function RepairsPage() {
             </CardContent>
           </Card>
           <Card>
-            <CardHeader className="px-4">
-              <CardTitle>All repair jobs</CardTitle>
-              <CardDescription>Tap a person above to see only their work. Times are Kenya time.</CardDescription>
+            <CardHeader className="flex flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle>All repair jobs</CardTitle>
+                <CardDescription>Tap a person above to see only their work. Times are Kenya time.</CardDescription>
+              </div>
+              {layoutToggle}
             </CardHeader>
             <CardContent className="space-y-3 px-3 sm:px-6">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -1100,7 +1194,7 @@ export default function RepairsPage() {
                   {technicians.map((name) => <option key={name} value={name}>{name}</option>)}
                 </select>
               </div>
-              {loading ? <div className="flex items-center gap-2 text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading repairs...</div> : visible.length === 0 ? <p className="text-sm text-gray-500">No repairs match.</p> : <div className="space-y-3">{visible.map(jobCard)}</div>}
+              {jobList}
             </CardContent>
           </Card>
           {repairForm}
@@ -1152,18 +1246,16 @@ export default function RepairsPage() {
       {repairForm}
 
       <div className="space-y-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="font-semibold text-[#263C7C]">Your repairs</p>
+          {layoutToggle}
+        </div>
         <Input className="h-12 text-base" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search your jobs" />
         <select className={fieldClass} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
           <option value="all">All statuses</option>
           {STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
         </select>
-        {loading ? (
-          <div className="flex items-center gap-2 text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading repairs...</div>
-        ) : visible.length === 0 ? (
-          <p className="text-sm text-gray-500">No repairs yet. Tap New repair to log one.</p>
-        ) : (
-          visible.map(jobCard)
-        )}
+        {jobList}
       </div>
     </div>
   )
