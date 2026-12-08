@@ -52,6 +52,7 @@ export interface IOrder extends mongoose.Document {
     checkoutRequestId: string;
     merchantRequestId: string;
     amount: number;
+    previousAmountPaid?: number;
     phoneNumber: string;
     paymentType: 'full' | 'partial';
     accountReference?: string;
@@ -277,6 +278,7 @@ const orderSchema = new mongoose.Schema<IOrder>({
     checkoutRequestId: String,
     merchantRequestId: String,
     amount: Number,
+    previousAmountPaid: Number,
     phoneNumber: String,
     paymentType: {
       type: String,

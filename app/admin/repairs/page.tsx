@@ -115,33 +115,39 @@ function ticketMarkup(repair: Repair) {
       <style>
         * { box-sizing: border-box; }
         body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #111; }
-        .page { max-width: 720px; margin: 0 auto; padding: 16px; }
-        .stamp { display: inline-block; border: 3px solid #5b21b6; color: #5b21b6; padding: 8px 16px 10px; text-align: center; min-width: 280px; }
+        .page { max-width: 720px; margin: 0 auto; padding: 16px 16px 120px; }
+        .stamp { display: block; width: 280px; margin: 18px auto 0; border: 3px solid #5b21b6; color: #5b21b6; padding: 8px 16px 10px; text-align: center; background: #fff; }
         .stamp .name { font-size: 16px; font-weight: 800; letter-spacing: 0.04em; }
         .stamp .tel { margin-top: 4px; font-weight: 700; }
         .stamp .date { margin-top: 8px; text-align: left; font-weight: 700; }
         h2 { font-size: 16px; margin: 14px 0 4px; }
         .jobno { font-size: 20px; font-weight: 800; }
-        .row { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid #ddd; padding: 6px 0; font-size: 14px; }
-        .row strong { text-align: right; }
+        .row { display: block; border-bottom: 1px solid #e6e8f2; padding: 8px 0 7px; font-size: 14px; }
+        .row span { display: block; color: #263C7C; font-size: 11px; font-weight: 700; }
+        .row strong { display: block; margin-top: 2px; text-align: left; font-weight: 500; color: #111; }
         .terms { font-size: 11px; line-height: 1.45; margin-top: 14px; }
         .terms h3 { font-size: 13px; margin: 0 0 6px; }
         .terms p { margin: 0 0 8px; }
         .sign { margin-top: 18px; display: flex; justify-content: space-between; gap: 24px; }
         .line { border-bottom: 1px solid #111; min-width: 180px; height: 28px; }
         @media print {
-          .page { max-width: none; }
+          .page { max-width: none; padding: 8mm 12mm 42mm; }
+          .stamp {
+            position: fixed;
+            bottom: 8mm;
+            left: 50%;
+            width: 78mm;
+            margin: 0;
+            transform: translateX(-50%) rotate(-2deg);
+            z-index: 20;
+            background: rgba(255,255,255,0.92);
+          }
           * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
       </style>
     </head>
     <body>
       <div class="page">
-        <div class="stamp">
-          <div class="name">OMOTECH-HUB COMPUTERS</div>
-          <div class="tel">Tel: 0740 802 704</div>
-          <div class="date">Date: ${escapeHtml(repair.loggedAtDate || repair.loggedAtLabel)}</div>
-        </div>
         <h2>Computer Repair Work Order</h2>
         <div class="jobno">${escapeHtml(repair.repairNumber)}</div>
         <p>Bring this job card when you come to collect the item.</p>
@@ -179,6 +185,11 @@ function ticketMarkup(repair: Repair) {
         <div class="sign">
           <div>Customer signature<div class="line"></div></div>
           <div>Date<div class="line"></div></div>
+        </div>
+        <div class="stamp">
+          <div class="name">OMOTECH-HUB COMPUTERS</div>
+          <div class="tel">Tel: 0740 802 704</div>
+          <div class="date">Date: ${escapeHtml(repair.loggedAtDate || repair.loggedAtLabel)}</div>
         </div>
       </div>
     </body>
@@ -222,54 +233,159 @@ function printClaimTicket(repair: Repair) {
 }
 
 async function downloadClaimTicket(repair: Repair) {
-  const frame = document.createElement('iframe')
-  frame.setAttribute('title', 'Customer job card download')
-  frame.style.position = 'fixed'
-  frame.style.left = '-10000px'
-  frame.style.top = '0'
-  frame.style.width = '800px'
-  frame.style.height = '1400px'
-  frame.style.border = '0'
-  document.body.appendChild(frame)
+  const { default: jsPDF } = await import('jspdf')
+  const pdf = new jsPDF('p', 'mm', 'a4')
+  const left = 16
+  const right = 194
+  const width = right - left
+  const bottom = 250
+  let y = 16
 
-  try {
-    const doc = frame.contentDocument
-    if (!doc) throw new Error('Could not prepare the ticket')
-    doc.open()
-    doc.write(ticketMarkup(repair))
-    doc.close()
-    await new Promise((resolve) => window.setTimeout(resolve, 250))
-    const page = doc.querySelector('.page') as HTMLElement | null
-    if (!page) throw new Error('Could not prepare the ticket')
-
-    const [{ default: jsPDF }, { default: html2canvas }] = await Promise.all([
-      import('jspdf'),
-      import('html2canvas'),
-    ])
-    const canvas = await html2canvas(page, {
-      scale: 2,
-      backgroundColor: '#ffffff',
-      windowWidth: 800,
+  const stampPage = () => {
+    const boxW = 88
+    const boxH = 22
+    const angle = -2.5 * Math.PI / 180
+    const cx = 105
+    const cy = 274
+    const x0 = cx - boxW / 2
+    const y0 = cy - boxH / 2
+    const corners = [
+      [x0, y0],
+      [x0 + boxW, y0],
+      [x0 + boxW, y0 + boxH],
+      [x0, y0 + boxH],
+    ].map(([px, py]) => {
+      const dx = px - cx
+      const dy = py - cy
+      return [
+        cx + dx * Math.cos(angle) - dy * Math.sin(angle),
+        cy + dx * Math.sin(angle) + dy * Math.cos(angle),
+      ]
     })
-    const image = canvas.toDataURL('image/png')
-    const pdf = new jsPDF('p', 'mm', 'a4')
-    const pageWidth = 210
-    const pageHeight = 297
-    const imageHeight = (canvas.height * pageWidth) / canvas.width
-    let heightLeft = imageHeight
-    let position = 0
-    pdf.addImage(image, 'PNG', 0, position, pageWidth, imageHeight)
-    heightLeft -= pageHeight
-    while (heightLeft > 8) {
-      position = heightLeft - imageHeight
-      pdf.addPage()
-      pdf.addImage(image, 'PNG', 0, position, pageWidth, imageHeight)
-      heightLeft -= pageHeight
-    }
-    pdf.save(`${repair.repairNumber}.pdf`)
-  } finally {
-    frame.remove()
+    pdf.setDrawColor(91, 33, 182)
+    pdf.setLineWidth(0.7)
+    pdf.line(corners[0][0], corners[0][1], corners[1][0], corners[1][1])
+    pdf.line(corners[1][0], corners[1][1], corners[2][0], corners[2][1])
+    pdf.line(corners[2][0], corners[2][1], corners[3][0], corners[3][1])
+    pdf.line(corners[3][0], corners[3][1], corners[0][0], corners[0][1])
+    pdf.setTextColor(91, 33, 182)
+    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(11)
+    pdf.text('OMOTECH-HUB COMPUTERS', cx, cy - 5, { align: 'center', angle: -2.5 })
+    pdf.setFontSize(10)
+    pdf.text('Tel: 0740 802 704', cx, cy + 1, { align: 'center', angle: -2.5 })
+    pdf.text(`Date: ${repair.loggedAtDate || repair.loggedAtLabel || ''}`, cx - 36, cy + 7, { angle: -2.5 })
   }
+
+  const newPage = () => {
+    pdf.addPage()
+    y = 16
+  }
+
+  const room = (height: number) => {
+    if (y + height > bottom) newPage()
+  }
+
+  const writeLines = (lines: string[], size: number, style: 'normal' | 'bold', color: [number, number, number]) => {
+    lines.forEach((line) => {
+      room(6)
+      pdf.setFont('helvetica', style)
+      pdf.setFontSize(size)
+      pdf.setTextColor(color[0], color[1], color[2])
+      pdf.text(line, left, y)
+      y += 5.2
+    })
+  }
+
+  const field = (label: string, value: string) => {
+    room(16)
+    writeLines([label], 9, 'bold', [38, 60, 124])
+    pdf.setFont('helvetica', 'normal')
+    pdf.setFontSize(11)
+    const lines = pdf.splitTextToSize(value || '—', width)
+    writeLines(lines, 11, 'normal', [17, 24, 39])
+    y += 1
+    pdf.setDrawColor(230, 232, 242)
+    pdf.setLineWidth(0.2)
+    pdf.line(left, y, right, y)
+    y += 4
+  }
+
+  const mark = (current: string, value: string, label: string) => `${current === value ? '[x]' : '[ ]'} ${label}`
+
+  writeLines(['Computer Repair Work Order'], 14, 'bold', [38, 60, 124])
+  y += 1
+  writeLines([repair.repairNumber || ''], 16, 'bold', [17, 24, 39])
+  writeLines(['Bring this job card when you come to collect the item.'], 10, 'normal', [75, 85, 99])
+  y += 2
+  field('Customer', repair.customerName)
+  field('Phone', repair.customerPhone)
+  field('Equipment', [
+    mark(repair.equipmentType, 'Desktop computer', 'Desktop'),
+    mark(repair.equipmentType, 'Laptop', 'Laptop'),
+    mark(repair.equipmentType, 'Monitor', 'Monitor'),
+    mark(repair.equipmentType, 'Printer', 'Printer'),
+    mark(repair.equipmentType, 'Other', 'Other'),
+  ].join('   '))
+  field('Item', repair.item)
+  field('Brand', repair.brand)
+  field('Model', repair.modelName)
+  field('Serial number', repair.serialNumber)
+  field('Checked in with item', repair.accessories)
+  field('Repair', repair.repairType)
+  field('Problem / work to be done', repair.problem)
+  field('Work done', repair.workDone)
+  field('Device password', repair.devicePassword || 'None')
+  field('Delete files to reinstall if needed', `${mark(repair.deleteFiles, 'yes', 'Yes')}    ${mark(repair.deleteFiles, 'no', 'No')}`)
+  field('Under warranty', `${mark(repair.warranty, 'yes', 'Yes')}    ${mark(repair.warranty, 'no', 'No')}    ${mark(repair.warranty, 'unknown', "Don't know")}`)
+  field('If not under warranty', `${mark(repair.fixChoice, 'estimate', 'Call with estimate')}    ${mark(repair.fixChoice, 'fix', 'Just fix it')}`)
+  field('Price', money.format(repair.price))
+  field('Paid now', money.format(repair.amountPaid))
+  field('Balance on collection', money.format(repair.balance))
+  field('Received by', repair.technicianName)
+
+  const terms = [
+    'Terms and conditions',
+    '1. Inspection and diagnosis. Every device is inspected before repair starts. A diagnosis fee may apply if you choose not to proceed after the quotation. The estimate and time may change if more faults are found.',
+    '2. Your data and backup. You must back up your data before handing in the device. Omotech-Hub Computers is not liable for data loss, corruption, or a privacy breach during repair. Data recovery, if you ask for it, is charged separately.',
+    '3. Repair authorisation. By signing this job card you allow Omotech-Hub Computers to open the device and replace parts as needed. Parts may be genuine, OEM, or good-quality compatible parts.',
+    '4. Time to repair. The time given is an estimate and may change because of parts, extra faults, or other complications. Delays will be communicated.',
+    '5. Warranty. Repairs carry a 60-day warranty on the replaced parts and the workmanship. It is void if someone else tampers with the device, or if damage comes from misuse, liquid, a power surge, or an accident. Software problems, viruses, and programs you install are not covered.',
+    '6. Payment. Full payment is due when you collect the device. The device is released only after payment is received in full. A balance still unpaid after 10 days may be charged storage of Ksh 50 per day.',
+    '7. Uncollected devices. A device not collected within 60 days after you are notified may be sold, recycled, or disposed of. Reasonable attempts will be made to contact you first.',
+    '8. Liability. Omotech-Hub Computers is not responsible for faults that were already there, or for indirect loss. Liability is limited to the cost of the repair provided.',
+    '9. Your agreement. By signing, you confirm that you have read and agreed to these terms, and that the details on this job card are correct.',
+  ]
+  y += 2
+  terms.forEach((paragraph, index) => {
+    const size = index === 0 ? 12 : 9
+    pdf.setFont('helvetica', index === 0 ? 'bold' : 'normal')
+    pdf.setFontSize(size)
+    const lines = pdf.splitTextToSize(paragraph, width)
+    writeLines(lines, size, index === 0 ? 'bold' : 'normal', index === 0 ? [38, 60, 124] : [17, 24, 39])
+    y += 2.5
+  })
+
+  room(22)
+  y += 6
+  pdf.setFont('helvetica', 'normal')
+  pdf.setFontSize(10)
+  pdf.setTextColor(17, 24, 39)
+  pdf.text('Customer signature', left, y)
+  pdf.text('Date', 120, y)
+  y += 10
+  pdf.setDrawColor(17, 24, 39)
+  pdf.setLineWidth(0.3)
+  pdf.line(left, y, 100, y)
+  pdf.line(120, y, right, y)
+
+  const pageCount = pdf.getNumberOfPages()
+  for (let page = 1; page <= pageCount; page += 1) {
+    pdf.setPage(page)
+    stampPage()
+  }
+
+  pdf.save(`${repair.repairNumber}.pdf`)
 }
 
 export default function RepairsPage() {
@@ -314,6 +430,11 @@ export default function RepairsPage() {
   const [outsideName, setOutsideName] = useState('')
   const [outsidePrice, setOutsidePrice] = useState('')
   const [promptingId, setPromptingId] = useState('')
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [payFor, setPayFor] = useState<Repair | null>(null)
+  const [payPhone, setPayPhone] = useState('')
+  const [payMode, setPayMode] = useState<'full' | 'partial'>('full')
+  const [payAmount, setPayAmount] = useState('')
   const [image, setImage] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState('')
 
@@ -434,10 +555,19 @@ export default function RepairsPage() {
       body.append('laborPrice', form.price || '0')
       body.append('parts', JSON.stringify(parts))
       if (image) body.append('image', image)
-      const response = await fetch('/api/repairs', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body,
+      const response = await fetch(editingId ? `/api/repairs/${editingId}` : '/api/repairs', {
+        method: editingId ? 'PATCH' : 'POST',
+        headers: editingId
+          ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+          : { Authorization: `Bearer ${token}` },
+        body: editingId
+          ? JSON.stringify({
+              ...form,
+              laborPrice: Number(form.price) || 0,
+              repairType: form.repairType === 'Other' ? form.otherDetail : form.repairType,
+              parts,
+            })
+          : body,
       })
       const data = await response.json()
       if (!response.ok || !data.success) {
@@ -470,7 +600,8 @@ export default function RepairsPage() {
       setOutsideName('')
       setOutsidePrice('')
       setFormOpen(false)
-      setNotice(`Saved ${data.repair.repairNumber}. Print the ticket for ${data.repair.customerName}.`)
+      setEditingId(null)
+      setNotice(`${editingId ? 'Updated' : 'Saved'} ${data.repair.repairNumber}. Print the ticket for ${data.repair.customerName}.`)
       printClaimTicket(data.repair)
       await load()
     } catch (err) {
@@ -480,8 +611,50 @@ export default function RepairsPage() {
     }
   }
 
-  const promptMpesa = async (repair: Repair) => {
+  const beginEdit = (repair: Repair) => {
+    const known = REPAIR_TYPES.includes(repair.repairType)
+    setEditingId(repair.id)
+    setFormOpen(true)
+    setForm({
+      item: repair.item,
+      repairType: known ? repair.repairType : 'Other',
+      otherDetail: known ? '' : repair.repairType,
+      problem: repair.problem,
+      workDone: repair.workDone,
+      customerName: repair.customerName,
+      customerPhone: repair.customerPhone,
+      equipmentType: repair.equipmentType || 'Laptop',
+      brand: repair.brand || '',
+      modelName: repair.modelName || '',
+      serialNumber: repair.serialNumber || '',
+      devicePassword: repair.devicePassword || '',
+      accessories: repair.accessories || '',
+      deleteFiles: repair.deleteFiles || 'no',
+      warranty: repair.warranty || 'unknown',
+      fixChoice: repair.fixChoice || 'estimate',
+      price: String(repair.laborPrice ?? Math.max(0, repair.price - (repair.partsTotal || 0))),
+      amountPaid: String(repair.amountPaid || ''),
+      notes: repair.notes || '',
+    })
+    setParts((repair.parts || []).map((part) => ({
+      source: part.source === 'outside' ? 'outside' : 'inventory',
+      inventoryId: part.source === 'inventory' ? (part as { inventoryId?: string }).inventoryId : '',
+      name: part.name || '',
+      quantity: Number(part.quantity) || 1,
+      unitPrice: Number(part.unitPrice) || 0,
+      buyPrice: Number(part.buyPrice) || Number(part.unitPrice) || 0,
+    })))
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const promptMpesa = async (repair: Repair, phone: string, mode: 'full' | 'partial', amount: string) => {
     if (!token) return
+    const balance = repair.balance
+    const charge = mode === 'full' ? balance : Number(amount)
+    if (mode === 'partial' && (!Number.isFinite(charge) || charge <= 0 || charge > balance)) {
+      setError('Enter a partial amount up to the balance.')
+      return
+    }
     setPromptingId(repair.id)
     setError('')
     try {
@@ -491,7 +664,7 @@ export default function RepairsPage() {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ phone: repair.customerPhone }),
+        body: JSON.stringify({ phone, paymentType: mode, amount: charge }),
       })
       const data = await response.json()
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not send the M-Pesa prompt')
@@ -755,7 +928,7 @@ export default function RepairsPage() {
             <div className="flex items-end">
               <Button type="submit" disabled={saving} className="h-12 w-full bg-[#263C7C] text-base hover:bg-[#1d2f63]">
                 {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
-                Save repair
+                {editingId ? 'Update repair' : 'Save repair'}
               </Button>
             </div>
           </form>
@@ -811,10 +984,34 @@ export default function RepairsPage() {
           }}
           placeholder="Amount paid"
         />
+        <Button variant="outline" className="h-12 w-full border-[#263C7C]/20 text-[#263C7C]" onClick={() => beginEdit(repair)}>
+          Edit
+        </Button>
         {repair.balance > 0 && (
-          <Button className="h-12 w-full bg-[#1FC77A] text-[#06351f] hover:bg-[#19b36e] sm:col-span-2" disabled={promptingId === repair.id} onClick={() => void promptMpesa(repair)}>
-            {promptingId === repair.id ? 'Waiting for M-Pesa...' : 'Prompt M-Pesa'}
+          <Button className="h-12 w-full bg-[#1FC77A] text-[#06351f] hover:bg-[#19b36e]" onClick={() => {
+            setPayFor(repair)
+            setPayPhone(repair.customerPhone || '')
+            setPayMode('full')
+            setPayAmount(String(repair.balance))
+          }}>
+            Prompt M-Pesa
           </Button>
+        )}
+        {payFor?.id === repair.id && (
+          <div className="space-y-2 rounded-xl bg-[#F0F2FE] p-3 sm:col-span-2">
+            <Label>Phone to receive the prompt</Label>
+            <Input className="h-12 bg-white text-base" value={payPhone} onChange={(event) => setPayPhone(event.target.value)} placeholder="07..." />
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className={`h-11 rounded-xl text-sm font-semibold ${payMode === 'full' ? 'bg-[#263C7C] text-white' : 'bg-white text-[#263C7C]'}`} onClick={() => { setPayMode('full'); setPayAmount(String(repair.balance)) }}>Full {money.format(repair.balance)}</button>
+              <button type="button" className={`h-11 rounded-xl text-sm font-semibold ${payMode === 'partial' ? 'bg-[#263C7C] text-white' : 'bg-white text-[#263C7C]'}`} onClick={() => setPayMode('partial')}>Partial</button>
+            </div>
+            {payMode === 'partial' && (
+              <Input className="h-12 bg-white text-base" inputMode="decimal" value={payAmount} onChange={(event) => setPayAmount(event.target.value)} placeholder="Amount to prompt" />
+            )}
+            <Button className="h-12 w-full bg-[#1FC77A] text-[#06351f] hover:bg-[#19b36e]" disabled={promptingId === repair.id} onClick={() => void promptMpesa(repair, payPhone, payMode, payAmount)}>
+              {promptingId === repair.id ? 'Waiting for M-Pesa...' : 'Send prompt'}
+            </Button>
+          </div>
         )}
         <Button variant="outline" className="h-12 w-full" onClick={() => printClaimTicket(repair)}>
           <Printer className="mr-1 h-4 w-4" /> Print

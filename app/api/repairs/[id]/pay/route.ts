@@ -39,9 +39,19 @@ export async function POST(
     return NextResponse.json({ success: false, error: 'This repair is already paid' }, { status: 400 });
   }
 
-  const balance = Math.max(0, Number(job.price) - (Number(job.amountPaid) || 0));
+  const alreadyPaid = Number(job.amountPaid) || 0;
+  const balance = Math.max(0, Number(job.price) - alreadyPaid);
   if (balance <= 0) {
     return NextResponse.json({ success: false, error: 'Nothing left to pay' }, { status: 400 });
+  }
+  const paymentType = body.paymentType === 'partial' ? 'partial' : 'full';
+  const requested = Number(body.amount);
+  const charge = paymentType === 'partial' ? requested : balance;
+  if (!Number.isFinite(charge) || charge <= 0) {
+    return NextResponse.json({ success: false, error: 'Enter the amount to prompt' }, { status: 400 });
+  }
+  if (charge - balance > 0.009) {
+    return NextResponse.json({ success: false, error: `Amount cannot be more than the balance of Ksh ${balance}` }, { status: 400 });
   }
 
   const callbackUrl = process.env.MPESA_CALLBACK_URL ||
@@ -49,7 +59,7 @@ export async function POST(
   const accountReference = mpesaOrderIdFromOrder(order);
   const result = await mpesaService.initiateSTKPush({
     phoneNumber: phone,
-    amount: balance,
+    amount: charge,
     orderId: accountReference,
     accountReference,
     callbackUrl,
@@ -71,9 +81,10 @@ export async function POST(
       pendingMpesaPayment: {
         checkoutRequestId: result.checkoutRequestId,
         merchantRequestId: result.merchantRequestId,
-        amount: balance,
+        amount: charge,
+        previousAmountPaid: alreadyPaid,
         phoneNumber: phone,
-        paymentType: 'full',
+        paymentType,
         accountReference,
         initiatedAt: new Date(),
         status: 'pending',

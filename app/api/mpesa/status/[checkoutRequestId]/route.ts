@@ -118,7 +118,9 @@ export async function GET(
       // Query ResultCode 0 means the customer already paid. Mark paid immediately
       // so POS is not stuck waiting for a callback. The callback still attaches
       // the M-Pesa receipt when it arrives.
-      const paidAmount = Number(order.pendingMpesaPayment?.amount || order.totalAmount) || 0;
+      const prompted = Number(order.pendingMpesaPayment?.amount || order.totalAmount) || 0;
+      const alreadyPaid = Number(order.pendingMpesaPayment?.previousAmountPaid);
+      const paidAmount = Number.isFinite(alreadyPaid) ? alreadyPaid + prompted : prompted;
       const orderTotal = Number(order.totalAmount) || 0;
       const remaining = Math.max(0, orderTotal - paidAmount);
       await Order.findByIdAndUpdate(order._id, {

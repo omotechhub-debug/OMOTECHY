@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import RepairJob, { RepairStatus } from '@/lib/models/RepairJob';
-import { isRepairActor, loadRepairActor, presentRepair, REPAIR_STATUSES, repairPaymentStatus } from '@/lib/repairs';
+import { isRepairActor, loadRepairActor, partsTotalOf, presentRepair, REPAIR_STATUSES, repairPaymentStatus } from '@/lib/repairs';
+import { parseRepairParts } from '@/lib/repair-sale';
+import Order from '@/lib/models/Order';
 
 export async function PATCH(
   request: NextRequest,
@@ -43,8 +45,50 @@ export async function PATCH(
   }
   if (typeof body.workDone === 'string') job.workDone = body.workDone.trim();
   if (typeof body.notes === 'string') job.notes = body.notes.trim();
+  const textFields = ['item', 'problem', 'customerName', 'customerPhone', 'equipmentType', 'brand', 'modelName', 'serialNumber', 'devicePassword', 'accessories', 'deleteFiles', 'warranty', 'fixChoice', 'repairType'] as const;
+  for (const field of textFields) {
+    if (typeof body[field] === 'string') job[field] = body[field].trim();
+  }
+  if (Array.isArray(body.parts)) {
+    job.parts = parseRepairParts(body.parts);
+  }
+  if (body.laborPrice != null) {
+    const laborPrice = Number(body.laborPrice);
+    if (!Number.isFinite(laborPrice) || laborPrice < 0) {
+      return NextResponse.json({ success: false, error: 'Invalid repair charge' }, { status: 400 });
+    }
+    job.laborPrice = laborPrice;
+  }
+  if (body.laborPrice != null || Array.isArray(body.parts)) {
+    job.price = (Number(job.laborPrice) || 0) + partsTotalOf(job.parts);
+  }
   job.paymentStatus = repairPaymentStatus(job.price, job.amountPaid || 0);
   await job.save();
+
+  if (job.orderId) {
+    const services = [
+      { serviceId: 'repair-labour', serviceName: 'Repair labour', quantity: 1, price: String(job.laborPrice || 0) },
+      ...(job.parts || []).map((part) => ({
+        serviceId: part.source === 'inventory' ? String(part.inventoryId || '') : `outside-${String(part.name || '').slice(0, 20)}`,
+        serviceName: part.source === 'outside' ? `${part.name} (bought outside)` : part.name,
+        quantity: part.quantity,
+        price: String(part.unitPrice),
+      })),
+    ];
+    const paid = Number(job.amountPaid) || 0;
+    const remaining = Math.max(0, job.price - paid);
+    await Order.findByIdAndUpdate(job.orderId, {
+      $set: {
+        services,
+        totalAmount: job.price,
+        remainingBalance: remaining,
+        remainingAmount: remaining,
+        'customer.name': job.customerName,
+        'customer.phone': job.customerPhone,
+        notes: `Repair ${job.repairNumber}`,
+      },
+    });
+  }
 
   return NextResponse.json({ success: true, repair: presentRepair(job) });
 }
