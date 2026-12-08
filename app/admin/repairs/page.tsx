@@ -1258,7 +1258,7 @@ export default function RepairsPage() {
             <Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-3 sm:p-4"><p className="text-xs text-[#8B99B9]">Still open</p><p className="text-xl font-bold text-[#263C7C] sm:text-2xl">{totals.open}</p></CardContent></Card>
             <Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-3 sm:p-4"><p className="text-xs text-[#8B99B9]">Price asked</p><p className="break-words text-lg font-bold text-[#263C7C] sm:text-xl">{money.format(totals.price)}</p></CardContent></Card>
             <Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-3 sm:p-4"><p className="text-xs text-[#8B99B9]">Still to collect</p><p className="break-words text-lg font-bold text-[#1FC77A] sm:text-xl">{money.format(totals.balance)}</p></CardContent></Card>
-          </div>
+          </div>}
           {section === 'team' && <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {team.map((person) => (
               <div key={person.id} className={`rounded-2xl border bg-white p-4 text-left shadow-sm ${technicianFilter === person.name ? 'border-[#263C7C] ring-2 ring-[#263C7C]/30' : 'border-white'}`}>
@@ -1274,7 +1274,7 @@ export default function RepairsPage() {
                 </Button>
               </div>
             ))}
-          </div>
+          </div>}
           {section === 'payments' && <Card>
             <CardHeader className="px-4">
               <CardTitle>Payments sent</CardTitle>
@@ -1289,7 +1289,7 @@ export default function RepairsPage() {
                 </div>
               ))}
             </CardContent>
-          </Card>
+          </Card>}
           {section === 'jobs' && <Card>
             <CardHeader className="flex flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -1312,7 +1312,7 @@ export default function RepairsPage() {
               </div>
               {jobList}
             </CardContent>
-          </Card>
+          </Card>}
         </div>
       </div>
     )
@@ -1344,7 +1344,7 @@ export default function RepairsPage() {
       {section === 'jobs' && <div className="grid grid-cols-2 gap-2">
         <Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-3"><p className="text-xs text-[#8B99B9]">My jobs</p><p className="text-2xl font-bold text-[#263C7C]">{visible.length}</p></CardContent></Card>
         <Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-3"><p className="text-xs text-[#8B99B9]">Still open</p><p className="text-2xl font-bold text-[#263C7C]">{totals.open}</p></CardContent></Card>
-      </div>
+      </div>}
 
       {section === 'payments' && <Card className="rounded-2xl border-0 bg-white shadow-sm">
         <CardContent className="space-y-1 border-l-4 border-[#1FC77A] p-4">
@@ -1359,7 +1359,7 @@ export default function RepairsPage() {
             </div>
           )}
         </CardContent>
-      </Card>
+      </Card>}
 
       {section === 'new' && !editingId && repairForm}
 
@@ -1374,7 +1374,7 @@ export default function RepairsPage() {
           {STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
         </select>
         {jobList}
-      </div>
+      </div>}
     </div>
   )
 }
