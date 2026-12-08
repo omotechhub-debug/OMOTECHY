@@ -34,7 +34,7 @@ async function updateUserPermissions(request: NextRequest) {
       }
     }
 
-    const existing = await User.findById(userId).select('role');
+    const existing = await User.findById(userId).select('role pagePermissions');
     if (!existing) {
       return NextResponse.json(
         { error: 'User not found' },
@@ -42,14 +42,31 @@ async function updateUserPermissions(request: NextRequest) {
       );
     }
 
+    const storedPermissions = Array.isArray(existing.pagePermissions)
+      ? existing.pagePermissions
+          .filter((permission) => permission?.page && permission.page !== 'repairs')
+          .map((permission) => ({
+            page: permission.page,
+            canView: Boolean(permission.canView),
+            canEdit: Boolean(permission.canEdit),
+            canDelete: Boolean(permission.canDelete),
+          }))
+      : [];
+
     const update: { pagePermissions: unknown; role?: string; approved?: boolean } = { pagePermissions };
     if (existing.role !== 'superadmin') {
       if (repairsAccess === 'only') {
         update.role = 'repairs';
         update.approved = true;
-      } else if (repairsAccess === 'also' && existing.role === 'repairs') {
-        update.role = 'admin';
-        update.approved = true;
+      } else if (repairsAccess === 'also') {
+        update.pagePermissions = [
+          ...storedPermissions,
+          { page: 'repairs', canView: true, canEdit: true, canDelete: false },
+        ];
+        if (existing.role === 'repairs') {
+          update.role = 'admin';
+          update.approved = true;
+        }
       } else if (repairsAccess === 'none' && existing.role === 'repairs') {
         update.role = 'admin';
         update.approved = true;

@@ -184,7 +184,7 @@ export async function loadRepairActor(request: NextRequest) {
 
   const granted = Array.isArray(user.pagePermissions)
     && user.pagePermissions.some((permission) => permission.page === 'repairs' && permission.canView);
-  const allowed = user.role === 'superadmin' || user.role === 'repairs' || (user.role === 'admin' && granted);
+  const allowed = user.role === 'superadmin' || user.role === 'repairs' || ((user.role === 'admin' || user.role === 'manager') && granted);
   if (!allowed) {
     return NextResponse.json({ success: false, error: 'Repairs access is required' }, { status: 403 });
   }

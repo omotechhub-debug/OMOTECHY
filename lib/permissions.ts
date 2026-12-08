@@ -57,6 +57,7 @@ export function canViewPage(user: IUser | null, page: string): boolean {
   }
 
   if (user.role === 'manager') {
+    if (page === 'repairs' && hasGrantedPagePermission(user, 'repairs')) return true;
     return MANAGER_PAGES.includes(page as typeof MANAGER_PAGES[number]);
   }
 

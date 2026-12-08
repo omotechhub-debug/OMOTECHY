@@ -149,7 +149,9 @@ export default function UserPermissionsModal({ user, isOpen, onClose, onSave }: 
       setMessage(
         repairsAccess === 'only'
           ? 'Repairs portal saved. Ask them to log out and log in again.'
-          : 'Permissions updated successfully!'
+          : repairsAccess === 'also'
+            ? 'Repair desk added. Their other pages stay as they are. Ask them to log in again.'
+            : 'Permissions updated successfully!'
       );
       setTimeout(() => {
         onClose();
@@ -184,8 +186,8 @@ export default function UserPermissionsModal({ user, isOpen, onClose, onSave }: 
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
-        <div className="flex items-center justify-between p-6 border-b">
+      <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[min(90dvh,calc(100dvh-2rem))] overflow-hidden flex flex-col">
+        <div className="flex items-center justify-between p-6 border-b shrink-0">
           <div className="flex items-center space-x-3">
             <Shield className="h-6 w-6 text-blue-600" />
             <div>
@@ -200,7 +202,7 @@ export default function UserPermissionsModal({ user, isOpen, onClose, onSave }: 
           </Button>
         </div>
 
-        <div className="p-6 overflow-y-auto max-h-[calc(90vh-140px)]">
+        <div className="p-6 overflow-y-auto flex-1 min-h-0">
           {message && (
             <Alert className="mb-6 border-green-200 bg-green-50">
               <AlertDescription className="text-green-600">
@@ -286,7 +288,7 @@ export default function UserPermissionsModal({ user, isOpen, onClose, onSave }: 
           </div>
         </div>
 
-        <div className="flex items-center justify-between p-6 border-t bg-gray-50">
+        <div className="flex items-center justify-between gap-3 p-4 sm:p-6 border-t bg-gray-50 shrink-0">
           <div className="text-sm text-gray-600">
             <strong>Role:</strong> {user.role}
           </div>

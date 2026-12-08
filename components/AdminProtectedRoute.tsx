@@ -82,8 +82,9 @@ export default function AdminProtectedRoute({
       if (user && user.role === 'manager') {
         const allowedPages = [...MANAGER_PAGES];
         const currentPage = getPageKey(pathname || '');
+        const repairsAllowed = currentPage === 'repairs' && user.pagePermissions?.some((permission) => permission.page === 'repairs' && permission.canView);
         
-        if (currentPage && !allowedPages.includes(currentPage as typeof MANAGER_PAGES[number])) {
+        if (currentPage && !allowedPages.includes(currentPage as typeof MANAGER_PAGES[number]) && !repairsAllowed) {
           console.log('🚫 Manager user attempted unauthorized access to:', currentPage);
           router.push('/admin');
           return;
