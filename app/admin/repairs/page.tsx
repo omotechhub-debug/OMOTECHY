@@ -8,7 +8,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 
 type Repair = {
@@ -405,6 +404,8 @@ export default function RepairsPage() {
   const [search, setSearch] = useState('')
   const [formOpen, setFormOpen] = useState(false)
   const [jobLayout, setJobLayout] = useState<'cards' | 'table'>('cards')
+  const [openCard, setOpenCard] = useState<string | null>(null)
+  const [section, setSection] = useState<'jobs' | 'new' | 'payments' | 'team'>('jobs')
   const [form, setForm] = useState({
     item: '',
     repairType: 'Screen replacement',
@@ -627,6 +628,7 @@ export default function RepairsPage() {
     const known = REPAIR_TYPES.includes(repair.repairType)
     setEditingId(repair.id)
     setFormOpen(true)
+    setSection('jobs')
     setForm({
       item: repair.item,
       repairType: known ? repair.repairType : 'Other',
@@ -778,7 +780,7 @@ export default function RepairsPage() {
         <ChevronDown className={`h-5 w-5 shrink-0 text-[#263C7C] transition ${formOpen ? 'rotate-180' : ''}`} />
       </button>
       {formOpen && (
-        <CardContent className="border-t px-4 pb-4">
+        <CardContent className="border-t px-3 pb-4 sm:px-4">
           <form onSubmit={submit} className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="item">What is being repaired</Label>
@@ -951,115 +953,111 @@ export default function RepairsPage() {
     </Card>
   )
 
-  const jobCard = (repair: Repair) => (
-    <div key={repair.id} className="min-w-0 space-y-3 rounded-2xl border border-[#263C7C]/10 bg-white p-3 shadow-[0_8px_24px_rgba(38,60,124,0.06)] sm:p-4">
-      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <p className="break-words text-lg font-semibold text-[#263C7C]">{repair.item}</p>
-          <p className="break-words text-sm text-gray-600">{repair.repairType} · {repair.repairNumber}</p>
-          <p className="break-words text-sm text-gray-600">{repair.customerName}{repair.customerPhone ? ` · ${repair.customerPhone}` : ''}</p>
-          {isSuperAdmin && <p className="text-sm font-medium text-blue-800">Logged by {repair.technicianName}</p>}
-          <p className="text-sm text-emerald-800">40% of labour to send {money.format(repair.technicianDue || 0)} of {money.format(repair.technicianShare || 0)}. Parts are excluded.</p>
-          {repair.orderNumber && <p className="text-xs text-gray-500">Order {repair.orderNumber}</p>}
-          {(repair.parts || []).length > 0 && (
-            <div className="space-y-1 text-xs">
-              {(repair.parts || []).map((part, index) => (
-                <p key={`${part.name}-${index}`} className={part.removed ? 'text-red-700 line-through' : 'text-gray-600'}>
-                  {part.removed ? 'Removed' : 'Part'}: {part.name} × {part.quantity}
-                  {part.originalQuantity && part.originalQuantity !== part.quantity ? ` (started as × ${part.originalQuantity})` : ''}
-                  {part.removed ? ` by ${part.removedByName || 'staff'} ${part.removedAtLabel || ''}` : ''}
-                </p>
-              ))}
+  const jobCard = (repair: Repair) => {
+    const open = openCard === repair.id
+    const tone = repair.status === 'ready' ? 'border-[#1FC77A] bg-[#e9fbf3]' : repair.status === 'in-progress' ? 'border-[#f59e0b] bg-[#fff7e8]' : repair.status === 'waiting-parts' ? 'border-[#8B99B9] bg-[#eef1f6]' : repair.status === 'collected' ? 'border-[#1d6b45] bg-white' : repair.status === 'cancelled' ? 'border-[#dc2626] bg-[#fdecec]' : 'border-[#263C7C] bg-[#e8ebf7]'
+    return (
+      <div key={repair.id} className={`min-w-0 overflow-hidden rounded-xl border-2 shadow-sm ${open ? 'col-span-full p-3' : 'p-2'} ${tone}`}>
+        <button type="button" className="w-full text-left" onClick={() => setOpenCard(open ? null : repair.id)}>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold leading-tight text-[#263C7C]">{repair.item}</p>
+              <p className="truncate text-[11px] leading-tight text-gray-600">{repair.repairNumber} · {statusLabel(repair.status)}</p>
+              <p className="truncate text-[11px] leading-tight text-gray-600">{repair.customerName}</p>
             </div>
-          )}
-          {(repair.payments || []).length > 0 && (
-            <div className="space-y-1 rounded-lg bg-[#F0F2FE] p-2 text-xs text-[#263C7C]">
-              <p className="font-semibold">Payments</p>
-              {(repair.payments || []).map((payment, index) => (
-                <p key={`${payment.paidAtLabel}-${index}`}>{payment.paidAtLabel}: {money.format(payment.amount)} · {payment.method}{payment.phone ? ` · ${payment.phone}` : ''}{payment.receipt ? ` · ${payment.receipt}` : ''}</p>
-              ))}
+            <div className="shrink-0 text-right">
+              <p className="text-sm font-bold leading-tight">{money.format(repair.price)}</p>
+              <p className="text-[11px] leading-tight text-gray-600">{repair.balance > 0 ? `Left ${money.format(repair.balance)}` : 'Paid'}</p>
             </div>
-          )}
-          <p className="text-xs text-gray-500">{repair.loggedAtLabel}</p>
-        </div>
-        <div className="min-w-0 sm:text-right">
-          <p className="font-bold">{money.format(repair.price)}</p>
-          <p className="text-xs text-gray-500">Paid {money.format(repair.amountPaid)} · left {money.format(repair.balance)}</p>
-          <div className="mt-1 flex flex-wrap gap-2 sm:justify-end">
-            <Badge variant="outline">{statusLabel(repair.status)}</Badge>
-            <Badge variant={repair.paymentStatus === 'paid' ? 'default' : 'secondary'}>{repair.paymentStatus}</Badge>
           </div>
-        </div>
-      </div>
-      {repair.problem && <p className="break-words text-sm"><span className="text-gray-500">Fault: </span>{repair.problem}</p>}
-      {repair.workDone && <p className="break-words text-sm"><span className="text-gray-500">Work: </span>{repair.workDone}</p>}
-      {repair.notes && <p className="break-words text-sm"><span className="text-gray-500">Notes: </span>{repair.notes}</p>}
-      {repair.imageUrl && (
-        <a href={repair.imageUrl} target="_blank" rel="noreferrer">
-          <img src={repair.imageUrl} alt="" className="h-24 w-24 rounded-md object-cover border" />
-        </a>
-      )}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <select className={fieldClass} value={repair.status} onChange={(event) => void updateRepair(repair, { status: event.target.value })}>
-          {STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
-        </select>
-        <Input
-          className="h-12 text-base"
-          inputMode="decimal"
-          defaultValue={String(repair.amountPaid)}
-          key={`${repair.id}-${repair.amountPaid}`}
-          onBlur={(event) => {
-            const next = Number(event.target.value)
-            if (Number.isFinite(next) && next !== repair.amountPaid) void updateRepair(repair, { amountPaid: next })
-          }}
-          placeholder="Amount paid"
-        />
-        <Button variant="outline" className="h-12 w-full border-[#263C7C]/20 text-[#263C7C]" onClick={() => beginEdit(repair)}>
-          Edit
-        </Button>
-        <Button variant="outline" className="h-12 w-full border-[#263C7C]/20 text-[#263C7C]" onClick={() => setInfoRepair(repair)}>
-          Info
-        </Button>
-        {repair.balance > 0 && (
-          <Button className="h-12 w-full bg-[#1FC77A] text-[#06351f] hover:bg-[#19b36e]" onClick={() => {
-            setPayFor(repair)
-            setPayPhone(repair.customerPhone || '')
-            setPayMode('full')
-            setPayAmount(String(repair.balance))
-          }}>
-            Prompt M-Pesa
-          </Button>
-        )}
-        {payFor?.id === repair.id && (
-          <div className="space-y-2 rounded-xl bg-[#F0F2FE] p-3 sm:col-span-2">
-            <Label>Phone to receive the prompt</Label>
-            <Input className="h-12 bg-white text-base" value={payPhone} onChange={(event) => setPayPhone(event.target.value)} placeholder="07..." />
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" className={`h-11 rounded-xl text-sm font-semibold ${payMode === 'full' ? 'bg-[#263C7C] text-white' : 'bg-white text-[#263C7C]'}`} onClick={() => { setPayMode('full'); setPayAmount(String(repair.balance)) }}>Full {money.format(repair.balance)}</button>
-              <button type="button" className={`h-11 rounded-xl text-sm font-semibold ${payMode === 'partial' ? 'bg-[#263C7C] text-white' : 'bg-white text-[#263C7C]'}`} onClick={() => setPayMode('partial')}>Partial</button>
-            </div>
-            {payMode === 'partial' && (
-              <Input className="h-12 bg-white text-base" inputMode="decimal" value={payAmount} onChange={(event) => setPayAmount(event.target.value)} placeholder="Amount to prompt" />
+          <p className="mt-1 text-[11px] font-semibold text-[#263C7C]">{open ? 'Hide' : 'Tap for more'}</p>
+        </button>
+        {open && (
+          <div className="mt-3 space-y-2 border-t border-black/10 pt-3 text-sm">
+            <p className="break-words text-gray-700">{repair.repairType}{repair.customerPhone ? ` · ${repair.customerPhone}` : ''}</p>
+            {isSuperAdmin && <p className="font-medium text-[#263C7C]">Logged by {repair.technicianName}</p>}
+            <p className="text-emerald-800">40% of labour to send {money.format(repair.technicianDue || 0)} of {money.format(repair.technicianShare || 0)}</p>
+            <p className="text-xs text-gray-500">Paid {money.format(repair.amountPaid)} · {repair.loggedAtLabel}{repair.orderNumber ? ` · Order ${repair.orderNumber}` : ''}</p>
+            {(repair.parts || []).map((part, index) => (
+              <p key={`${part.name}-${index}`} className={`text-xs ${part.removed ? 'text-red-700 line-through' : 'text-gray-600'}`}>
+                {part.removed ? 'Removed' : 'Part'}: {part.name} × {part.quantity}
+                {part.originalQuantity && part.originalQuantity !== part.quantity ? ` (started as × ${part.originalQuantity})` : ''}
+                {part.removed ? ` by ${part.removedByName || 'staff'} ${part.removedAtLabel || ''}` : ''}
+              </p>
+            ))}
+            {(repair.payments || []).length > 0 && (
+              <div className="space-y-1 rounded-lg bg-white/80 p-2 text-xs text-[#263C7C]">
+                {(repair.payments || []).map((payment, index) => (
+                  <p key={`${payment.paidAtLabel}-${index}`} className="break-words">{payment.paidAtLabel}: {money.format(payment.amount)} · {payment.method}{payment.phone ? ` · ${payment.phone}` : ''}{payment.receipt ? ` · ${payment.receipt}` : ''}</p>
+                ))}
+              </div>
             )}
-            <Button className="h-12 w-full bg-[#1FC77A] text-[#06351f] hover:bg-[#19b36e]" disabled={promptingId === repair.id} onClick={() => void promptMpesa(repair, payPhone, payMode, payAmount)}>
-              {promptingId === repair.id ? 'Waiting for M-Pesa...' : 'Send prompt'}
-            </Button>
+            {repair.problem && <p className="break-words"><span className="text-gray-500">Fault: </span>{repair.problem}</p>}
+            {repair.workDone && <p className="break-words"><span className="text-gray-500">Work: </span>{repair.workDone}</p>}
+            {repair.notes && <p className="break-words"><span className="text-gray-500">Notes: </span>{repair.notes}</p>}
+            {repair.imageUrl && (
+              <a href={repair.imageUrl} target="_blank" rel="noreferrer">
+                <img src={repair.imageUrl} alt="" className="h-20 w-20 rounded-md border object-cover" />
+              </a>
+            )}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <select className={fieldClass} value={repair.status} onChange={(event) => void updateRepair(repair, { status: event.target.value })}>
+                {STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
+              </select>
+              <Input
+                className="h-11 text-base"
+                inputMode="decimal"
+                defaultValue={String(repair.amountPaid)}
+                key={`${repair.id}-${repair.amountPaid}`}
+                onBlur={(event) => {
+                  const next = Number(event.target.value)
+                  if (Number.isFinite(next) && next !== repair.amountPaid) void updateRepair(repair, { amountPaid: next })
+                }}
+                placeholder="Amount paid"
+              />
+              <Button variant="outline" className="h-11 w-full border-[#263C7C]/20 text-[#263C7C]" onClick={() => beginEdit(repair)}>Edit</Button>
+              <Button variant="outline" className="h-11 w-full border-[#263C7C]/20 text-[#263C7C]" onClick={() => setInfoRepair(repair)}>Info</Button>
+              {repair.balance > 0 && (
+                <Button className="h-11 w-full bg-[#1FC77A] text-[#06351f] hover:bg-[#19b36e]" onClick={() => {
+                  setPayFor(repair)
+                  setPayPhone(repair.customerPhone || '')
+                  setPayMode('full')
+                  setPayAmount(String(repair.balance))
+                }}>Prompt M-Pesa</Button>
+              )}
+              {payFor?.id === repair.id && (
+                <div className="space-y-2 rounded-xl bg-white p-3 sm:col-span-2">
+                  <Label>Phone to receive the prompt</Label>
+                  <Input className="h-11 bg-white text-base" value={payPhone} onChange={(event) => setPayPhone(event.target.value)} placeholder="07..." />
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" className={`h-11 rounded-xl text-sm font-semibold ${payMode === 'full' ? 'bg-[#263C7C] text-white' : 'bg-[#F0F2FE] text-[#263C7C]'}`} onClick={() => { setPayMode('full'); setPayAmount(String(repair.balance)) }}>Full {money.format(repair.balance)}</button>
+                    <button type="button" className={`h-11 rounded-xl text-sm font-semibold ${payMode === 'partial' ? 'bg-[#263C7C] text-white' : 'bg-[#F0F2FE] text-[#263C7C]'}`} onClick={() => setPayMode('partial')}>Partial</button>
+                  </div>
+                  {payMode === 'partial' && (
+                    <Input className="h-11 bg-white text-base" inputMode="decimal" value={payAmount} onChange={(event) => setPayAmount(event.target.value)} placeholder="Amount to prompt" />
+                  )}
+                  <Button className="h-11 w-full bg-[#1FC77A] text-[#06351f] hover:bg-[#19b36e]" disabled={promptingId === repair.id} onClick={() => void promptMpesa(repair, payPhone, payMode, payAmount)}>
+                    {promptingId === repair.id ? 'Waiting for M-Pesa...' : 'Send prompt'}
+                  </Button>
+                </div>
+              )}
+              <Button variant="outline" className="h-11 w-full" onClick={() => printClaimTicket(repair)}>
+                <Printer className="mr-1 h-4 w-4" /> Print
+              </Button>
+              <Button variant="outline" className="h-11 w-full" onClick={() => void downloadClaimTicket(repair).catch(() => window.alert('Could not download the ticket. Try again.'))}>
+                <Download className="mr-1 h-4 w-4" /> PDF
+              </Button>
+              {isSuperAdmin && (
+                <Button variant="outline" className="h-11 w-full text-red-600 sm:col-span-2" onClick={() => void removeRepair(repair)}>
+                  <Trash2 className="mr-1 h-4 w-4" /> Delete
+                </Button>
+              )}
+            </div>
           </div>
         )}
-        <Button variant="outline" className="h-12 w-full" onClick={() => printClaimTicket(repair)}>
-          <Printer className="mr-1 h-4 w-4" /> Print
-        </Button>
-        <Button variant="outline" className="h-12 w-full" onClick={() => void downloadClaimTicket(repair).catch(() => window.alert('Could not download the ticket. Try again.'))}>
-          <Download className="mr-1 h-4 w-4" /> Download PDF
-        </Button>
-        {isSuperAdmin && (
-          <Button variant="outline" className="h-12 w-full text-red-600 sm:col-span-2" onClick={() => void removeRepair(repair)}>
-            <Trash2 className="mr-1 h-4 w-4" /> Delete
-          </Button>
-        )}
       </div>
-    </div>
-  )
+    )
+  }
 
   const layoutToggle = (
     <div className="inline-flex rounded-xl bg-[#F0F2FE] p-1">
@@ -1154,12 +1152,35 @@ export default function RepairsPage() {
   ) : visible.length === 0 ? (
     <p className="text-sm text-gray-500">No repairs to show.</p>
   ) : jobLayout === 'cards' ? (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{visible.map(jobCard)}</div>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">{visible.map(jobCard)}</div>
   ) : jobTable
 
+  const editModal = editingId ? (
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-3 sm:items-center" onClick={() => { setEditingId(null); setFormOpen(false) }}>
+      <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto" onClick={(event) => event.stopPropagation()}>
+        {repairForm}
+      </div>
+    </div>
+  ) : null
+
+  const workNav = (
+    <div className="flex gap-2 overflow-x-auto pb-1">
+      {([
+        ['jobs', 'Jobs', 'bg-[#263C7C]'],
+        ['new', 'New repair', 'bg-[#1FC77A] text-[#06351f]'],
+        ['payments', 'Payments', 'bg-[#1d6b45]'],
+        ...(isSuperAdmin ? [['team', 'Team', 'bg-[#8B99B9]'] as const] : []),
+      ] as Array<[typeof section, string, string]>).map(([id, label, color]) => (
+        <button key={id} type="button" onClick={() => { setSection(id); if (id !== 'new') setEditingId(null) }} className={`h-10 shrink-0 rounded-xl px-3 text-xs font-semibold sm:h-11 sm:px-4 sm:text-sm ${section === id ? `${color} text-white` : 'bg-white text-[#263C7C]'}`}>
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+
   const infoPanel = infoRepair ? (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center" onClick={() => setInfoRepair(null)}>
-      <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4 shadow-xl" onClick={(event) => event.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-2 sm:items-center sm:p-3" onClick={() => setInfoRepair(null)}>
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl sm:rounded-2xl" onClick={(event) => event.stopPropagation()}>
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <p className="text-lg font-bold text-[#263C7C]">{infoRepair.repairNumber}</p>
@@ -1212,13 +1233,14 @@ export default function RepairsPage() {
 
   if (isSuperAdmin) {
     return (
-      <div className="min-h-screen overflow-x-hidden bg-[#F0F2FE]">
+      <div className="-mx-4 -my-4 min-h-screen overflow-x-hidden bg-[#F0F2FE] sm:-mx-6 sm:-my-6 lg:-mx-8 lg:-my-8">
         {infoPanel}
-        <div className="bg-gradient-to-br from-[#263C7C] via-[#2d4a93] to-[#1FC77A] px-4 py-6 text-white sm:px-6">
+        {editModal}
+        <div className="bg-gradient-to-br from-[#263C7C] via-[#2d4a93] to-[#1FC77A] px-3 py-4 text-white sm:px-6 sm:py-6">
           <div className="mx-auto flex max-w-6xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="text-xs uppercase tracking-[0.18em] text-white/70">Superadmin</p>
-              <h1 className="text-2xl font-bold">Repair oversight</h1>
+              <h1 className="text-xl font-bold sm:text-2xl">Repair oversight</h1>
               <p className="text-sm text-white/80">Who logged each job, the labour share to send, and what the client still owes.</p>
             </div>
             <Button variant="secondary" className="h-12 w-full bg-white text-[#263C7C] hover:bg-[#F0F2FE] sm:w-auto" onClick={() => void load()} disabled={loading}>
@@ -1227,16 +1249,17 @@ export default function RepairsPage() {
           </div>
         </div>
         <div className="mx-auto max-w-6xl space-y-4 px-3 py-4 sm:px-6">
-          {repairForm}
+          {workNav}
           {error && <Alert className="border-red-200 bg-red-50"><AlertDescription className="text-red-700">{error}</AlertDescription></Alert>}
           {notice && <Alert className="border-emerald-200 bg-emerald-50"><AlertDescription className="text-emerald-700">{notice}</AlertDescription></Alert>}
-          <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+          {section === 'new' && !editingId && repairForm}
+          {section === 'jobs' && <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
             <Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-3 sm:p-4"><p className="text-xs text-[#8B99B9]">Jobs</p><p className="text-xl font-bold text-[#263C7C] sm:text-2xl">{visible.length}</p></CardContent></Card>
             <Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-3 sm:p-4"><p className="text-xs text-[#8B99B9]">Still open</p><p className="text-xl font-bold text-[#263C7C] sm:text-2xl">{totals.open}</p></CardContent></Card>
             <Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-3 sm:p-4"><p className="text-xs text-[#8B99B9]">Price asked</p><p className="break-words text-lg font-bold text-[#263C7C] sm:text-xl">{money.format(totals.price)}</p></CardContent></Card>
             <Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-3 sm:p-4"><p className="text-xs text-[#8B99B9]">Still to collect</p><p className="break-words text-lg font-bold text-[#1FC77A] sm:text-xl">{money.format(totals.balance)}</p></CardContent></Card>
           </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {section === 'team' && <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {team.map((person) => (
               <div key={person.id} className={`rounded-2xl border bg-white p-4 text-left shadow-sm ${technicianFilter === person.name ? 'border-[#263C7C] ring-2 ring-[#263C7C]/30' : 'border-white'}`}>
                 <button type="button" className="w-full text-left" onClick={() => setTechnicianFilter(technicianFilter === person.name ? 'all' : person.name)}>
@@ -1252,7 +1275,7 @@ export default function RepairsPage() {
               </div>
             ))}
           </div>
-          <Card>
+          {section === 'payments' && <Card>
             <CardHeader className="px-4">
               <CardTitle>Payments sent</CardTitle>
               <CardDescription>Each clear stays here with the Kenya date and time.</CardDescription>
@@ -1267,11 +1290,11 @@ export default function RepairsPage() {
               ))}
             </CardContent>
           </Card>
-          <Card>
+          {section === 'jobs' && <Card>
             <CardHeader className="flex flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle>All repair jobs</CardTitle>
-                <CardDescription>Tap a person above to see only their work. Times are Kenya time.</CardDescription>
+                <CardDescription>Tap a card for parts, payments, and actions. Times are Kenya time.</CardDescription>
               </div>
               {layoutToggle}
             </CardHeader>
@@ -1296,12 +1319,13 @@ export default function RepairsPage() {
   }
 
   return (
-    <div className="mx-auto min-h-screen max-w-6xl space-y-4 overflow-x-hidden bg-[#F0F2FE] px-3 py-4 pb-24 sm:px-6 sm:py-6">
+    <div className="-mx-4 -my-4 min-h-screen space-y-3 overflow-x-hidden bg-[#F0F2FE] px-3 py-3 pb-20 sm:-mx-6 sm:-my-6 sm:space-y-4 sm:px-6 sm:py-6 lg:-mx-8 lg:-my-8">
       {infoPanel}
+      {editModal}
       <div className="rounded-2xl bg-gradient-to-br from-[#263C7C] to-[#1FC77A] p-4 text-white shadow-lg">
         <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
+          <h1 className="flex items-center gap-2 text-xl font-bold sm:text-2xl">
             <Wrench className="h-7 w-7 shrink-0" />
             My repairs
           </h1>
@@ -1313,15 +1337,16 @@ export default function RepairsPage() {
         </div>
       </div>
 
+      {workNav}
       {error && <Alert className="border-red-200 bg-red-50"><AlertDescription className="text-red-700">{error}</AlertDescription></Alert>}
       {notice && <Alert className="border-emerald-200 bg-emerald-50"><AlertDescription className="text-emerald-700">{notice}</AlertDescription></Alert>}
 
-      <div className="grid grid-cols-2 gap-2">
+      {section === 'jobs' && <div className="grid grid-cols-2 gap-2">
         <Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-3"><p className="text-xs text-[#8B99B9]">My jobs</p><p className="text-2xl font-bold text-[#263C7C]">{visible.length}</p></CardContent></Card>
         <Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-3"><p className="text-xs text-[#8B99B9]">Still open</p><p className="text-2xl font-bold text-[#263C7C]">{totals.open}</p></CardContent></Card>
       </div>
 
-      <Card className="rounded-2xl border-0 bg-white shadow-sm">
+      {section === 'payments' && <Card className="rounded-2xl border-0 bg-white shadow-sm">
         <CardContent className="space-y-1 border-l-4 border-[#1FC77A] p-4">
           <p className="text-sm font-semibold text-[#263C7C]">Money Omotech should send you</p>
           <p className="text-3xl font-bold text-[#1d6b45]">{money.format(myPay.due)}</p>
@@ -1336,9 +1361,9 @@ export default function RepairsPage() {
         </CardContent>
       </Card>
 
-      {repairForm}
+      {section === 'new' && !editingId && repairForm}
 
-      <div className="space-y-3">
+      {section === 'jobs' && <div className="space-y-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p className="font-semibold text-[#263C7C]">Your repairs</p>
           {layoutToggle}
