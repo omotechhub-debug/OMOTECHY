@@ -94,6 +94,10 @@ function statusLabel(status: string) {
   return STATUSES.find((item) => item.value === status)?.label || status
 }
 
+function choiceLabel(value: string, map: Record<string, string>) {
+  return map[value] || value || '—'
+}
+
 function escapeHtml(value: string) {
   return value
     .replace(/&/g, '&amp;')
@@ -1178,47 +1182,145 @@ export default function RepairsPage() {
     </div>
   )
 
-  const infoPanel = infoRepair ? (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-2 sm:items-center sm:p-3" onClick={() => setInfoRepair(null)}>
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl sm:rounded-2xl" onClick={(event) => event.stopPropagation()}>
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <div>
-            <p className="text-lg font-bold text-[#263C7C]">{infoRepair.repairNumber}</p>
-            <p className="text-sm text-gray-600">{infoRepair.item} · {infoRepair.repairType}</p>
+  const infoPanel = infoRepair ? (() => {
+    const activeParts = (infoRepair.parts || []).filter((part) => !part.removed)
+    const removedParts = (infoRepair.parts || []).filter((part) => part.removed)
+    const fact = (label: string, value: string) => (
+      <div key={label} className="min-w-0 rounded-xl bg-white px-3 py-2">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8B99B9]">{label}</p>
+        <p className="break-words text-sm font-medium text-[#263C7C]">{value || '—'}</p>
+      </div>
+    )
+    return (
+      <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#263C7C]/55 p-0 sm:items-center sm:p-4" onClick={() => setInfoRepair(null)}>
+        <div className="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-[#F0F2FE] shadow-2xl sm:rounded-3xl" onClick={(event) => event.stopPropagation()}>
+          <div className="shrink-0 bg-gradient-to-br from-[#263C7C] via-[#2d4a93] to-[#1d6b45] px-4 py-4 text-white">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/70">{infoRepair.repairNumber}</p>
+                <h2 className="break-words text-xl font-bold leading-tight">{infoRepair.item}</h2>
+                <p className="mt-1 text-sm text-white/85">{infoRepair.repairType}</p>
+              </div>
+              <button type="button" className="h-10 shrink-0 rounded-xl bg-white/15 px-3 text-sm font-semibold" onClick={() => setInfoRepair(null)}>Close</button>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
+              <span className="rounded-full bg-white px-2.5 py-1 text-[#263C7C]">{statusLabel(infoRepair.status)}</span>
+              <span className="rounded-full bg-[#1FC77A] px-2.5 py-1 text-[#06351f]">{infoRepair.paymentStatus === 'paid' ? 'Paid in full' : infoRepair.paymentStatus === 'partial' ? 'Part paid' : 'Not paid'}</span>
+            </div>
           </div>
-          <Button variant="outline" onClick={() => setInfoRepair(null)}>Close</Button>
-        </div>
-        <div className="space-y-1 text-sm text-[#263C7C]">
-          <p>Customer: {infoRepair.customerName} {infoRepair.customerPhone}</p>
-          <p>Logged: {infoRepair.loggedAtLabel}{isSuperAdmin ? ` · ${infoRepair.technicianName}` : ''}</p>
-          <p>Labour {money.format(infoRepair.laborPrice || 0)} · Parts {money.format(infoRepair.partsTotal || 0)} · Total {money.format(infoRepair.price)}</p>
-          <p>Paid {money.format(infoRepair.amountPaid)} · Balance {money.format(infoRepair.balance)}</p>
-          <p>Equipment {infoRepair.equipmentType || '—'} · {infoRepair.brand || ''} {infoRepair.modelName || ''} · Serial {infoRepair.serialNumber || '—'}</p>
-          {infoRepair.problem && <p>Fault: {infoRepair.problem}</p>}
-          {infoRepair.workDone && <p>Work: {infoRepair.workDone}</p>}
-        </div>
-        <div className="mt-3 space-y-1">
-          <p className="text-sm font-semibold text-[#263C7C]">Parts</p>
-          {(infoRepair.parts || []).length === 0 && <p className="text-sm text-gray-500">No parts.</p>}
-          {(infoRepair.parts || []).map((part, index) => (
-            <p key={`${part.name}-${index}`} className={`text-sm ${part.removed ? 'text-red-700 line-through' : 'text-gray-700'}`}>
-              {part.name} × {part.quantity} · {money.format((part.unitPrice || 0) * (part.quantity || 0))}
-              {part.removed ? ` · Removed by ${part.removedByName || 'staff'} ${part.removedAtLabel || ''}` : ''}
-            </p>
-          ))}
-        </div>
-        <div className="mt-3 space-y-1">
-          <p className="text-sm font-semibold text-[#263C7C]">Payments</p>
-          {(infoRepair.payments || []).length === 0 && <p className="text-sm text-gray-500">No payments yet.</p>}
-          {(infoRepair.payments || []).map((payment, index) => (
-            <p key={`${payment.paidAtLabel}-${index}`} className="text-sm text-gray-700">
-              {payment.paidAtLabel}: {money.format(payment.amount)} · {payment.method}{payment.phone ? ` · ${payment.phone}` : ''}{payment.receipt ? ` · ${payment.receipt}` : ''}
-            </p>
-          ))}
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3 sm:px-4">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {[
+                ['Total', money.format(infoRepair.price)],
+                ['Paid', money.format(infoRepair.amountPaid)],
+                ['Left', money.format(infoRepair.balance)],
+                ['Labour', money.format(infoRepair.laborPrice || 0)],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-xl bg-white px-3 py-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8B99B9]">{label}</p>
+                  <p className="break-words text-sm font-bold text-[#263C7C]">{value}</p>
+                </div>
+              ))}
+            </div>
+            {infoRepair.imageUrl && (
+              <a href={infoRepair.imageUrl} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-2xl bg-white">
+                <img src={infoRepair.imageUrl} alt="" className="h-40 w-full object-cover" />
+              </a>
+            )}
+            <section className="space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wide text-[#263C7C]">Customer</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {fact('Name', infoRepair.customerName)}
+                {fact('Phone', infoRepair.customerPhone)}
+              </div>
+            </section>
+            <section className="space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wide text-[#263C7C]">Device</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {fact('Equipment', infoRepair.equipmentType)}
+                {fact('Brand', infoRepair.brand)}
+                {fact('Model', infoRepair.modelName)}
+                {fact('Serial number', infoRepair.serialNumber)}
+                {fact('Checked in with', infoRepair.accessories)}
+                {fact('Password', infoRepair.devicePassword || 'None')}
+                {fact('Delete files if needed', choiceLabel(infoRepair.deleteFiles, { yes: 'Yes', no: 'No' }))}
+                {fact('Under warranty', choiceLabel(infoRepair.warranty, { yes: 'Yes', no: 'No', unknown: "Don't know" }))}
+                {fact('If not under warranty', choiceLabel(infoRepair.fixChoice, { estimate: 'Call with an estimate first', fix: 'Just fix it' }))}
+              </div>
+            </section>
+            <section className="space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wide text-[#263C7C]">The job</p>
+              <div className="space-y-2">
+                {fact('Fault reported', infoRepair.problem)}
+                {fact('Work done', infoRepair.workDone)}
+                {fact('Notes', infoRepair.notes)}
+              </div>
+            </section>
+            <section className="space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wide text-[#263C7C]">When and who</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {fact('Received', infoRepair.loggedAtLabel)}
+                {fact('Ready', infoRepair.readyAtLabel)}
+                {fact('Collected', infoRepair.collectedAtLabel)}
+                {fact('Logged by', infoRepair.technicianName)}
+                {isSuperAdmin && fact('Technician email', infoRepair.technicianEmail)}
+                {infoRepair.orderNumber ? fact('Order', infoRepair.orderNumber) : null}
+              </div>
+            </section>
+            <section className="space-y-2 rounded-2xl bg-[#e8ebf7] p-3">
+              <p className="text-xs font-bold uppercase tracking-wide text-[#263C7C]">Money split</p>
+              <p className="text-sm text-[#263C7C]">Parts {money.format(infoRepair.partsTotal || 0)} are not in the 40%.</p>
+              <div className="grid grid-cols-2 gap-2">
+                {fact('Worker 40%', money.format(infoRepair.technicianShare || 0))}
+                {fact('Already sent', money.format(infoRepair.technicianPaidOut || 0))}
+                {fact('Still to send', money.format(infoRepair.technicianDue || 0))}
+                {fact('Shop keeps', money.format(infoRepair.shopShare || 0))}
+              </div>
+            </section>
+            <section className="space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wide text-[#263C7C]">Parts used</p>
+              {activeParts.length === 0 && <p className="rounded-xl bg-white px-3 py-2 text-sm text-[#8B99B9]">No parts on this job.</p>}
+              {activeParts.map((part, index) => (
+                <div key={`active-${part.name}-${index}`} className="flex items-start justify-between gap-2 rounded-xl bg-white px-3 py-2 text-sm">
+                  <div className="min-w-0">
+                    <p className="break-words font-medium text-[#263C7C]">{part.name} × {part.quantity}</p>
+                    <p className="text-xs text-[#8B99B9]">{part.source === 'outside' ? 'Bought outside the shop' : 'From inventory'}{part.originalQuantity && part.originalQuantity !== part.quantity ? ` · started as × ${part.originalQuantity}` : ''}</p>
+                  </div>
+                  <p className="shrink-0 font-semibold text-[#263C7C]">{money.format((part.unitPrice || 0) * (part.quantity || 0))}</p>
+                </div>
+              ))}
+              {removedParts.length > 0 && <p className="pt-1 text-xs font-bold uppercase tracking-wide text-red-700">Removed, kept for checking</p>}
+              {removedParts.map((part, index) => (
+                <div key={`removed-${part.name}-${index}`} className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                  <p className="break-words line-through">{part.name} × {part.quantity}</p>
+                  <p className="text-xs">Removed by {part.removedByName || 'staff'} {part.removedAtLabel}{part.originalQuantity ? ` · started as × ${part.originalQuantity}` : ''}</p>
+                </div>
+              ))}
+            </section>
+            <section className="space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wide text-[#263C7C]">Payments</p>
+              {(infoRepair.payments || []).length === 0 && <p className="rounded-xl bg-white px-3 py-2 text-sm text-[#8B99B9]">No payments recorded yet.</p>}
+              {(infoRepair.payments || []).map((payment, index) => (
+                <div key={`${payment.paidAtLabel}-${index}`} className="rounded-xl bg-white px-3 py-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-bold text-[#1d6b45]">{money.format(payment.amount)}</p>
+                    <span className="rounded-full bg-[#F0F2FE] px-2 py-0.5 text-xs font-semibold uppercase text-[#263C7C]">{payment.method}</span>
+                  </div>
+                  <p className="mt-1 break-words text-xs text-[#4b5568]">{payment.paidAtLabel || 'Time not recorded'}{payment.phone ? ` · ${payment.phone}` : ''}{payment.receipt ? ` · ${payment.receipt}` : ''}</p>
+                  {payment.note && <p className="mt-1 break-words text-xs text-[#263C7C]">{payment.note}</p>}
+                </div>
+              ))}
+            </section>
+          </div>
+          <div className="grid shrink-0 grid-cols-3 gap-2 border-t border-[#263C7C]/10 bg-white px-3 py-3 sm:px-4">
+            <Button variant="outline" className="h-11 border-[#263C7C]/20 text-[#263C7C]" onClick={() => { setInfoRepair(null); beginEdit(infoRepair) }}>Edit</Button>
+            <Button variant="outline" className="h-11" onClick={() => printClaimTicket(infoRepair)}><Printer className="mr-1 h-4 w-4" /> Print</Button>
+            <Button className="h-11 bg-[#263C7C] hover:bg-[#1d2f63]" onClick={() => void downloadClaimTicket(infoRepair).catch(() => window.alert('Could not download the ticket. Try again.'))}>PDF</Button>
+          </div>
         </div>
       </div>
-    </div>
-  ) : null
+    )
+  })() : null
 
   if (repairsOn === false) {
     return (
