@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTokenFromRequest, verifyToken } from "@/lib/auth";
+import { getServerFeatures } from "@/lib/server-control";
 import {
   detectActionIntent,
   executeAction,
@@ -21,6 +22,11 @@ export async function POST(request: NextRequest) {
     const decoded = verifyToken(token);
     if (!decoded || !ALLOWED_ROLES.has(decoded.role)) {
       return NextResponse.json({ success: false, error: "Access denied" }, { status: 403 });
+    }
+
+    const features = await getServerFeatures();
+    if (!features.omotechAi) {
+      return NextResponse.json({ success: false, error: "Pay to activate" }, { status: 403 });
     }
 
     const body = await request.json().catch(() => ({}));

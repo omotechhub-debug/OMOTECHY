@@ -3,6 +3,7 @@ import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
 import { requireAuth } from '@/lib/auth';
 import { formatKenyaDate, formatKenyaDateTime, kenyaDateKey } from '@/lib/kenya-time';
+import { getServerFeatures } from '@/lib/server-control';
 import type { RepairPaymentStatus, RepairStatus } from '@/lib/models/RepairJob';
 
 export const REPAIR_TYPES = [
@@ -172,6 +173,10 @@ export async function loadRepairActor(request: NextRequest) {
   }
 
   await connectDB();
+  const features = await getServerFeatures();
+  if (!features.repairs) {
+    return NextResponse.json({ success: false, error: 'Repairs is turned off' }, { status: 403 });
+  }
   const user = await User.findById(decoded.userId).select('name email role isActive approved pagePermissions');
   if (!user || user.isActive === false || user.approved === false) {
     return NextResponse.json({ success: false, error: 'Account is not allowed to log repairs' }, { status: 403 });

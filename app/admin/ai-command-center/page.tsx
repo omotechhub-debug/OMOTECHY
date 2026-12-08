@@ -91,6 +91,7 @@ const actionButtons: Array<{ label: string; actionId?: ActionId }> = [
 
 function CommandCenterContent() {
   const { token, user } = useAuth();
+  const [aiOn, setAiOn] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [chatInput, setChatInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -507,6 +508,25 @@ function CommandCenterContent() {
   useEffect(() => {
     fetchAuditLogs();
   }, [token]);
+
+  useEffect(() => {
+    void fetch('/api/server')
+      .then((response) => response.json())
+      .then((data) => setAiOn(data.features?.omotechAi !== false))
+      .catch(() => setAiOn(true));
+  }, []);
+
+  if (aiOn === false) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center px-4">
+        <div className="max-w-md rounded-2xl bg-gradient-to-br from-[#263C7C] to-[#1FC77A] p-8 text-center text-white shadow-lg">
+          <Sparkles className="mx-auto mb-3 h-10 w-10" />
+          <h1 className="text-3xl font-bold">Pay to activate</h1>
+          <p className="mt-2 text-sm text-white/85">OMOTECH AI is switched off. Pay to activate this page.</p>
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (

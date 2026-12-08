@@ -392,6 +392,7 @@ async function downloadClaimTicket(repair: Repair) {
 export default function RepairsPage() {
   const { token, user } = useAuth()
   const isSuperAdmin = user?.role === 'superadmin'
+  const [repairsOn, setRepairsOn] = useState<boolean | null>(null)
   const [repairs, setRepairs] = useState<Repair[]>([])
   const [payouts, setPayouts] = useState<Payout[]>([])
   const [clearingId, setClearingId] = useState('')
@@ -463,8 +464,16 @@ export default function RepairsPage() {
   }
 
   useEffect(() => {
+    void fetch('/api/server')
+      .then((response) => response.json())
+      .then((data) => setRepairsOn(data.features?.repairs !== false))
+      .catch(() => setRepairsOn(true))
+  }, [])
+
+  useEffect(() => {
+    if (repairsOn === false) return
     void load()
-  }, [token])
+  }, [token, repairsOn])
 
   useEffect(() => {
     if (!token || !formOpen) return
@@ -1140,6 +1149,17 @@ export default function RepairsPage() {
   ) : jobLayout === 'cards' ? (
     <div className="space-y-3">{visible.map(jobCard)}</div>
   ) : jobTable
+
+  if (repairsOn === false) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center bg-[#F0F2FE] px-4">
+        <div className="max-w-md rounded-2xl bg-[#263C7C] p-8 text-center text-white">
+          <h1 className="text-2xl font-bold">Repairs is turned off</h1>
+          <p className="mt-2 text-sm text-white/80">This page is switched off from the server controls.</p>
+        </div>
+      </div>
+    )
+  }
 
   if (isSuperAdmin) {
     return (
