@@ -123,6 +123,10 @@ export async function GET(
       const paidAmount = Number.isFinite(alreadyPaid) ? alreadyPaid + prompted : prompted;
       const orderTotal = Number(order.totalAmount) || 0;
       const remaining = Math.max(0, orderTotal - paidAmount);
+      const receiptKey = order.checkoutRequestId || order.pendingMpesaPayment?.checkoutRequestId || '';
+      const alreadyListed = (order.partialPayments || []).some((payment: { mpesaReceiptNumber?: string }) =>
+        payment.mpesaReceiptNumber === receiptKey || (receiptKey && payment.mpesaReceiptNumber === receiptKey)
+      );
       await Order.findByIdAndUpdate(order._id, {
         $set: {
           paymentStatus: remaining === 0 ? 'paid' : 'partial',
@@ -135,7 +139,18 @@ export async function GET(
           resultDescription: resultDesc || 'The service request is processed successfully.',
           paymentCompletedAt: new Date(),
           'pendingMpesaPayment.status': 'completed',
-        }
+        },
+        ...(alreadyListed || !receiptKey ? {} : {
+          $push: {
+            partialPayments: {
+              amount: prompted,
+              date: new Date(),
+              mpesaReceiptNumber: receiptKey,
+              phoneNumber: order.pendingMpesaPayment?.phoneNumber || order.phoneNumber || '',
+              method: 'mpesa_stk',
+            },
+          },
+        }),
       });
       void sendPurchaseConfirmationIfNeeded(order._id).catch(() => undefined);
       await attachUniqueUnconnectedTransaction({

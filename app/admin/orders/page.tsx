@@ -2026,8 +2026,12 @@ function OrdersPageContent() {
                                   <span className="text-red-700 font-bold">Ksh {(order.remainingBalance || 0).toLocaleString()}</span>
                                 </div>
                                 {order.partialPayments && order.partialPayments.length > 0 && (
-                                  <div className="text-xs text-gray-600 mt-1">
-                                    <span>{order.partialPayments.length} payment{order.partialPayments.length > 1 ? 's' : ''} made</span>
+                                  <div className="mt-1 space-y-1">
+                                    {order.partialPayments.map((payment, index) => (
+                                      <div key={`${payment.mpesaReceiptNumber}-${index}`} className="text-xs text-gray-700">
+                                        {payment.date ? new Date(payment.date).toLocaleString('en-GB', { timeZone: 'Africa/Nairobi' }) : 'Payment'} · Ksh {Number(payment.amount || 0).toLocaleString()} · {payment.mpesaReceiptNumber} · {payment.phoneNumber}
+                                      </div>
+                                    ))}
                                   </div>
                                 )}
                               </>
@@ -2124,7 +2128,7 @@ function OrdersPageContent() {
                           }}
                           className="text-white hover:bg-white/20"
                         >
-                          <Eye className="w-4 h-4" />
+                          <Eye className="mr-1 h-4 w-4" /> Info
                         </Button>
                       </div>
                     </div>
@@ -2811,10 +2815,14 @@ function OrdersPageContent() {
                           <br />
                           <strong>Remaining Balance:</strong> KES {(selectedOrder.remainingBalance || 0).toLocaleString()}
                           {selectedOrder.partialPayments && selectedOrder.partialPayments.length > 0 && (
-                            <>
-                              <br />
-                              <strong>Payment History:</strong> {selectedOrder.partialPayments.length} payment{selectedOrder.partialPayments.length > 1 ? 's' : ''} made
-                            </>
+                            <div className="mt-2 space-y-1">
+                              <strong>Payment history</strong>
+                              {selectedOrder.partialPayments.map((payment, index) => (
+                                <div key={`${payment.mpesaReceiptNumber}-${index}`} className="text-sm text-gray-700">
+                                  {payment.date ? new Date(payment.date).toLocaleString('en-GB', { timeZone: 'Africa/Nairobi' }) : 'Payment'} · KES {Number(payment.amount || 0).toLocaleString()} · {payment.method} · {payment.mpesaReceiptNumber} · {payment.phoneNumber}
+                                </div>
+                              ))}
+                            </div>
                           )}
                         </div>
                       )}

@@ -438,6 +438,7 @@ export default function RepairsPage() {
   const [payPhone, setPayPhone] = useState('')
   const [payMode, setPayMode] = useState<'full' | 'partial'>('full')
   const [payAmount, setPayAmount] = useState('')
+  const [infoRepair, setInfoRepair] = useState<Repair | null>(null)
   const [image, setImage] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState('')
 
@@ -655,7 +656,9 @@ export default function RepairsPage() {
       unitPrice: Number(part.unitPrice) || 0,
       buyPrice: Number(part.buyPrice) || Number(part.unitPrice) || 0,
     })))
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.setTimeout(() => {
+      document.getElementById('repair-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 50)
   }
 
   const promptMpesa = async (repair: Repair, phone: string, mode: 'full' | 'partial', amount: string) => {
@@ -766,7 +769,7 @@ export default function RepairsPage() {
   const fieldClass = 'flex h-12 w-full min-w-0 rounded-xl border border-[#263C7C]/15 bg-white px-3 text-base text-[#263C7C] outline-none focus:ring-2 focus:ring-[#263C7C]/30'
 
   const repairForm = (
-    <Card className="overflow-hidden rounded-2xl border-[#263C7C]/10 shadow-[0_8px_30px_rgba(38,60,124,0.08)]">
+    <Card id="repair-editor" className="overflow-hidden rounded-2xl border-[#263C7C]/10 shadow-[0_8px_30px_rgba(38,60,124,0.08)]">
       <button type="button" className="flex w-full items-center justify-between gap-3 bg-gradient-to-r from-[#F0F2FE] to-white px-4 py-4 text-left" onClick={() => setFormOpen((open) => !open)}>
         <span>
           <span className="flex items-center gap-2 text-base font-semibold text-[#263C7C]"><Plus className="h-5 w-5" /> New repair</span>
@@ -1014,6 +1017,9 @@ export default function RepairsPage() {
         <Button variant="outline" className="h-12 w-full border-[#263C7C]/20 text-[#263C7C]" onClick={() => beginEdit(repair)}>
           Edit
         </Button>
+        <Button variant="outline" className="h-12 w-full border-[#263C7C]/20 text-[#263C7C]" onClick={() => setInfoRepair(repair)}>
+          Info
+        </Button>
         {repair.balance > 0 && (
           <Button className="h-12 w-full bg-[#1FC77A] text-[#06351f] hover:bg-[#19b36e]" onClick={() => {
             setPayFor(repair)
@@ -1116,6 +1122,7 @@ export default function RepairsPage() {
               <td className="px-3 py-3">
                 <div className="flex flex-wrap gap-1">
                   <Button size="sm" variant="outline" onClick={() => beginEdit(repair)}>Edit</Button>
+                  <Button size="sm" variant="outline" onClick={() => setInfoRepair(repair)}>Info</Button>
                   {repair.balance > 0 && <Button size="sm" className="bg-[#1FC77A] text-[#06351f] hover:bg-[#19b36e]" onClick={() => { setPayFor(repair); setPayPhone(repair.customerPhone || ''); setPayMode('full'); setPayAmount(String(repair.balance)) }}>M-Pesa</Button>}
                   <Button size="sm" variant="outline" onClick={() => printClaimTicket(repair)}>Print</Button>
                   <Button size="sm" variant="outline" onClick={() => void downloadClaimTicket(repair).catch(() => window.alert('Could not download the ticket. Try again.'))}>PDF</Button>
@@ -1147,8 +1154,50 @@ export default function RepairsPage() {
   ) : visible.length === 0 ? (
     <p className="text-sm text-gray-500">No repairs to show.</p>
   ) : jobLayout === 'cards' ? (
-    <div className="space-y-3">{visible.map(jobCard)}</div>
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{visible.map(jobCard)}</div>
   ) : jobTable
+
+  const infoPanel = infoRepair ? (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center" onClick={() => setInfoRepair(null)}>
+      <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4 shadow-xl" onClick={(event) => event.stopPropagation()}>
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div>
+            <p className="text-lg font-bold text-[#263C7C]">{infoRepair.repairNumber}</p>
+            <p className="text-sm text-gray-600">{infoRepair.item} · {infoRepair.repairType}</p>
+          </div>
+          <Button variant="outline" onClick={() => setInfoRepair(null)}>Close</Button>
+        </div>
+        <div className="space-y-1 text-sm text-[#263C7C]">
+          <p>Customer: {infoRepair.customerName} {infoRepair.customerPhone}</p>
+          <p>Logged: {infoRepair.loggedAtLabel}{isSuperAdmin ? ` · ${infoRepair.technicianName}` : ''}</p>
+          <p>Labour {money.format(infoRepair.laborPrice || 0)} · Parts {money.format(infoRepair.partsTotal || 0)} · Total {money.format(infoRepair.price)}</p>
+          <p>Paid {money.format(infoRepair.amountPaid)} · Balance {money.format(infoRepair.balance)}</p>
+          <p>Equipment {infoRepair.equipmentType || '—'} · {infoRepair.brand || ''} {infoRepair.modelName || ''} · Serial {infoRepair.serialNumber || '—'}</p>
+          {infoRepair.problem && <p>Fault: {infoRepair.problem}</p>}
+          {infoRepair.workDone && <p>Work: {infoRepair.workDone}</p>}
+        </div>
+        <div className="mt-3 space-y-1">
+          <p className="text-sm font-semibold text-[#263C7C]">Parts</p>
+          {(infoRepair.parts || []).length === 0 && <p className="text-sm text-gray-500">No parts.</p>}
+          {(infoRepair.parts || []).map((part, index) => (
+            <p key={`${part.name}-${index}`} className={`text-sm ${part.removed ? 'text-red-700 line-through' : 'text-gray-700'}`}>
+              {part.name} × {part.quantity} · {money.format((part.unitPrice || 0) * (part.quantity || 0))}
+              {part.removed ? ` · Removed by ${part.removedByName || 'staff'} ${part.removedAtLabel || ''}` : ''}
+            </p>
+          ))}
+        </div>
+        <div className="mt-3 space-y-1">
+          <p className="text-sm font-semibold text-[#263C7C]">Payments</p>
+          {(infoRepair.payments || []).length === 0 && <p className="text-sm text-gray-500">No payments yet.</p>}
+          {(infoRepair.payments || []).map((payment, index) => (
+            <p key={`${payment.paidAtLabel}-${index}`} className="text-sm text-gray-700">
+              {payment.paidAtLabel}: {money.format(payment.amount)} · {payment.method}{payment.phone ? ` · ${payment.phone}` : ''}{payment.receipt ? ` · ${payment.receipt}` : ''}
+            </p>
+          ))}
+        </div>
+      </div>
+    </div>
+  ) : null
 
   if (repairsOn === false) {
     return (
@@ -1164,6 +1213,7 @@ export default function RepairsPage() {
   if (isSuperAdmin) {
     return (
       <div className="min-h-screen overflow-x-hidden bg-[#F0F2FE]">
+        {infoPanel}
         <div className="bg-gradient-to-br from-[#263C7C] via-[#2d4a93] to-[#1FC77A] px-4 py-6 text-white sm:px-6">
           <div className="mx-auto flex max-w-6xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
@@ -1177,6 +1227,7 @@ export default function RepairsPage() {
           </div>
         </div>
         <div className="mx-auto max-w-6xl space-y-4 px-3 py-4 sm:px-6">
+          {repairForm}
           {error && <Alert className="border-red-200 bg-red-50"><AlertDescription className="text-red-700">{error}</AlertDescription></Alert>}
           {notice && <Alert className="border-emerald-200 bg-emerald-50"><AlertDescription className="text-emerald-700">{notice}</AlertDescription></Alert>}
           <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
@@ -1239,14 +1290,14 @@ export default function RepairsPage() {
               {jobList}
             </CardContent>
           </Card>
-          {repairForm}
         </div>
       </div>
     )
   }
 
   return (
-    <div className="mx-auto min-h-screen max-w-3xl space-y-4 overflow-x-hidden bg-[#F0F2FE] px-3 py-4 pb-24 sm:px-6 sm:py-6">
+    <div className="mx-auto min-h-screen max-w-6xl space-y-4 overflow-x-hidden bg-[#F0F2FE] px-3 py-4 pb-24 sm:px-6 sm:py-6">
+      {infoPanel}
       <div className="rounded-2xl bg-gradient-to-br from-[#263C7C] to-[#1FC77A] p-4 text-white shadow-lg">
         <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">

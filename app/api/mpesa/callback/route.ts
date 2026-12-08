@@ -239,11 +239,21 @@ export async function POST(request: NextRequest) {
       // the cart total changed after the first prompt, so POS can detect paid.
       if (amountPaid > 0 || mpesaReceiptNumber) {
         try {
+          const checkoutKey = order.checkoutRequestId || order.pendingMpesaPayment?.checkoutRequestId || '';
+          const placeholder = (order.partialPayments || []).find((payment: { mpesaReceiptNumber?: string }) =>
+            checkoutKey && payment.mpesaReceiptNumber === checkoutKey
+          );
+          if (placeholder && mpesaReceiptNumber) {
+            await Order.updateOne(
+              { _id: order._id, 'partialPayments.mpesaReceiptNumber': checkoutKey },
+              { $set: { 'partialPayments.$.mpesaReceiptNumber': mpesaReceiptNumber, 'partialPayments.$.phoneNumber': phoneForStorage } }
+            );
+          }
           const previousPaid = (order.partialPayments || []).reduce(
             (sum: number, payment: { amount?: number }) => sum + (Number(payment.amount) || 0),
             0
           );
-          const newAmountPaid = previousPaid + amountPaid;
+          const newAmountPaid = placeholder ? Math.max(previousPaid, Number(order.amountPaid) || 0) : previousPaid + amountPaid;
           const newRemainingBalance = Math.max(0, orderTotal - newAmountPaid);
           const isFullyPaid = newRemainingBalance === 0 && newAmountPaid > 0;
           
@@ -284,9 +294,7 @@ export async function POST(request: NextRequest) {
 
           // Update order with new balance and payment info
           const updateData: any = {
-            $push: {
-              partialPayments: partialPayment
-            },
+            ...(placeholder ? {} : { $push: { partialPayments: partialPayment } }),
             $set: {
               remainingBalance: newRemainingBalance,
               remainingAmount: newRemainingBalance,
