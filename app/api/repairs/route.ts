@@ -7,10 +7,13 @@ import {
   isRepairActor,
   loadRepairActor,
   nextRepairNumber,
+  partsTotalOf,
   presentRepair,
   repairPaymentStatus,
   REPAIR_TYPES,
 } from '@/lib/repairs';
+import { parseRepairParts, sellRepairParts } from '@/lib/repair-sale';
+import Order from '@/lib/models/Order';
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -68,9 +71,19 @@ export async function GET(request: NextRequest) {
 
   const query = actor.role === 'superadmin' ? {} : { technicianId: actor._id };
   const [jobs, payouts] = await Promise.all([
-    RepairJob.find(query).sort({ loggedAt: -1 }).limit(500).lean(),
+    RepairJob.find(query).sort({ loggedAt: -1 }).limit(500),
     RepairPayout.find(query).sort({ clearedAt: -1 }).limit(200).lean(),
   ]);
+  for (const job of jobs) {
+    if (!job.orderId) continue;
+    const order = await Order.findById(job.orderId).select('paymentStatus amountPaid').lean();
+    const paid = Number(order?.amountPaid) || 0;
+    if (order && (order.paymentStatus === 'paid' || order.paymentStatus === 'partial') && paid > (Number(job.amountPaid) || 0)) {
+      job.amountPaid = paid;
+      job.paymentStatus = repairPaymentStatus(job.price, paid);
+      await job.save();
+    }
+  }
   return NextResponse.json({
     success: true,
     scope: actor.role === 'superadmin' ? 'all' : 'mine',
@@ -102,7 +115,17 @@ export async function POST(request: NextRequest) {
     const warranty = String(form.get('warranty') || '').trim();
     const fixChoice = String(form.get('fixChoice') || '').trim();
     const notes = String(form.get('notes') || '').trim();
-    const price = Number(form.get('price'));
+    let parts: ReturnType<typeof parseRepairParts> = [];
+    try {
+      parts = parseRepairParts(JSON.parse(String(form.get('parts') || '[]')));
+    } catch {
+      parts = [];
+    }
+    for (const part of parts) {
+      if (part.source === 'outside') part.unitPrice = part.buyPrice || part.unitPrice;
+    }
+    const laborPrice = Math.max(0, Number(form.get('laborPrice') || form.get('price')) || 0);
+    const price = laborPrice + partsTotalOf(parts);
     const amountPaid = Math.max(0, Number(form.get('amountPaid')) || 0);
     const image = form.get('image');
 
@@ -116,8 +139,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Write exactly what the repair is' }, { status: 400 });
     }
     const repairType = selectedType === 'Other' ? otherDetail.slice(0, 80) : selectedType;
-    if (!Number.isFinite(price) || price < 0) {
-      return NextResponse.json({ success: false, error: 'Enter the price to be paid' }, { status: 400 });
+    if (!Number.isFinite(laborPrice) || laborPrice < 0 || price < 0) {
+      return NextResponse.json({ success: false, error: 'Enter the repair charge' }, { status: 400 });
     }
 
     let imageUrl = '';
@@ -133,6 +156,8 @@ export async function POST(request: NextRequest) {
       workDone,
       customerName,
       customerPhone,
+      laborPrice,
+      parts,
       equipmentType,
       brand,
       modelName,
@@ -153,6 +178,17 @@ export async function POST(request: NextRequest) {
       technicianEmail: actor.email || '',
       loggedAt: new Date(),
     });
+
+    if (customerPhone && (parts.length > 0 || price > 0)) {
+      try {
+        await sellRepairParts({ repair: job, actor });
+        await job.save();
+      } catch (saleError) {
+        await RepairJob.deleteOne({ _id: job._id });
+        const message = saleError instanceof Error ? saleError.message : 'Could not create the sale';
+        return NextResponse.json({ success: false, error: message }, { status: 400 });
+      }
+    }
 
     return NextResponse.json({ success: true, repair: presentRepair(job) }, { status: 201 });
   } catch (error) {

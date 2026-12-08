@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import RepairJob from '@/lib/models/RepairJob';
 import RepairPayout from '@/lib/models/RepairPayout';
 import { formatKenyaDateTime } from '@/lib/kenya-time';
-import { isRepairActor, loadRepairActor, technicianShareKes } from '@/lib/repairs';
+import { isRepairActor, loadRepairActor, partsTotalOf, technicianShareKes } from '@/lib/repairs';
 
 export async function POST(request: NextRequest) {
   const actor = await loadRepairActor(request);
@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
   const jobs = await RepairJob.find({ technicianId }).sort({ loggedAt: 1 });
   const lines = jobs.flatMap((job) => {
     const amountPaid = Number(job.amountPaid) || 0;
-    const share = technicianShareKes(amountPaid);
+    const share = technicianShareKes(amountPaid, partsTotalOf(job.parts));
     const already = Math.max(0, Number(job.technicianPaidOut) || 0);
     const due = Math.max(0, share - already);
     if (due <= 0) return [];

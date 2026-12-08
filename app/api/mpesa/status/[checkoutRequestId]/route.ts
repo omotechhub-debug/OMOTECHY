@@ -23,7 +23,7 @@ export async function GET(
     }
 
     // Allow admin, superadmin, manager, and regular users (for shop orders)
-    if (!['admin', 'superadmin', 'manager', 'user'].includes(decoded.role)) {
+    if (!['admin', 'superadmin', 'manager', 'user', 'repairs'].includes(decoded.role)) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 403 });
     }
 

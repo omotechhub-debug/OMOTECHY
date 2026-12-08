@@ -101,7 +101,7 @@ export interface IOrder extends mongoose.Document {
   createdBy: {
     userId: mongoose.Types.ObjectId;
     name: string;
-    role: 'superadmin' | 'admin' | 'manager' | 'user';
+    role: 'superadmin' | 'admin' | 'manager' | 'repairs' | 'user';
   };
   station: {
     stationId: mongoose.Types.ObjectId;
@@ -353,7 +353,7 @@ const orderSchema = new mongoose.Schema<IOrder>({
     },
     role: {
       type: String,
-      enum: ['superadmin', 'admin', 'manager', 'user'],
+      enum: ['superadmin', 'admin', 'manager', 'repairs', 'user'],
       required: [true, 'Creator role is required'],
     },
   },

@@ -20,8 +20,20 @@ export interface IRepairJob extends Document {
   deleteFiles: string;
   warranty: string;
   fixChoice: string;
+  laborPrice: number;
+  parts: Array<{
+    source: 'inventory' | 'outside';
+    inventoryId?: string;
+    name: string;
+    quantity: number;
+    unitPrice: number;
+    buyPrice?: number;
+  }>;
   price: number;
   amountPaid: number;
+  orderId?: mongoose.Types.ObjectId;
+  orderNumber?: string;
+  stockDeducted: boolean;
   paymentStatus: RepairPaymentStatus;
   status: RepairStatus;
   notes: string;
@@ -54,7 +66,22 @@ const RepairJobSchema = new Schema<IRepairJob>({
   deleteFiles: { type: String, default: '', trim: true },
   warranty: { type: String, default: '', trim: true },
   fixChoice: { type: String, default: '', trim: true },
+  laborPrice: { type: Number, default: 0, min: 0 },
+  parts: {
+    type: [{
+      source: { type: String, enum: ['inventory', 'outside'], required: true },
+      inventoryId: { type: String, default: '' },
+      name: { type: String, required: true, trim: true },
+      quantity: { type: Number, required: true, min: 1 },
+      unitPrice: { type: Number, required: true, min: 0 },
+      buyPrice: { type: Number, default: 0, min: 0 },
+    }],
+    default: [],
+  },
   price: { type: Number, required: true, min: 0 },
+  orderId: { type: Schema.Types.ObjectId, ref: 'Order' },
+  orderNumber: { type: String, default: '' },
+  stockDeducted: { type: Boolean, default: false },
   amountPaid: { type: Number, default: 0, min: 0 },
   paymentStatus: { type: String, enum: ['unpaid', 'partial', 'paid'], default: 'unpaid' },
   status: {

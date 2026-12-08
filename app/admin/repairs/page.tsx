@@ -1,7 +1,7 @@
 "use client"
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { Camera, ChevronDown, Loader2, Plus, Printer, RefreshCw, Trash2, Wrench } from 'lucide-react'
+import { Camera, ChevronDown, Download, Loader2, Plus, Printer, RefreshCw, Trash2, Wrench } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -29,6 +29,11 @@ type Repair = {
   deleteFiles: string
   warranty: string
   fixChoice: string
+  laborPrice?: number
+  partsTotal?: number
+  parts?: Array<{ source?: string; name?: string; quantity?: number; unitPrice?: number }>
+  orderId?: string
+  orderNumber?: string
   price: number
   amountPaid: number
   balance: number
@@ -97,13 +102,7 @@ function escapeHtml(value: string) {
     .replace(/"/g, '&quot;')
 }
 
-function printClaimTicket(repair: Repair) {
-  const printWindow = window.open('', '_blank', 'noopener,noreferrer,width=420,height=720')
-  if (!printWindow) {
-    window.alert('Allow pop-ups to print the customer ticket.')
-    return
-  }
-
+function ticketMarkup(repair: Repair) {
   const row = (label: string, value: string) => `
     <div class="row"><span>${label}</span><strong>${escapeHtml(value || '—')}</strong></div>`
   const box = (current: string, value: string) => (current === value ? '[x]' : '[ ]')
@@ -130,7 +129,10 @@ function printClaimTicket(repair: Repair) {
         .terms p { margin: 0 0 8px; }
         .sign { margin-top: 18px; display: flex; justify-content: space-between; gap: 24px; }
         .line { border-bottom: 1px solid #111; min-width: 180px; height: 28px; }
-        @media print { .page { max-width: none; } }
+        @media print {
+          .page { max-width: none; }
+          * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
       </style>
     </head>
     <body>
@@ -182,13 +184,92 @@ function printClaimTicket(repair: Repair) {
     </body>
     </html>`
 
-  printWindow.document.write(html)
-  printWindow.document.close()
-  printWindow.focus()
-  setTimeout(() => {
+  return html
+}
+
+function printClaimTicket(repair: Repair) {
+  const html = ticketMarkup(repair)
+  const frame = document.createElement('iframe')
+  frame.setAttribute('title', 'Customer job card')
+  frame.style.position = 'fixed'
+  frame.style.right = '0'
+  frame.style.bottom = '0'
+  frame.style.width = '0'
+  frame.style.height = '0'
+  frame.style.border = '0'
+  document.body.appendChild(frame)
+
+  const doc = frame.contentDocument
+  const printWindow = frame.contentWindow
+  if (!doc || !printWindow) {
+    frame.remove()
+    window.alert('Could not prepare the customer ticket.')
+    return
+  }
+
+  doc.open()
+  doc.write(html)
+  doc.close()
+
+  const removeFrame = () => {
+    window.setTimeout(() => frame.remove(), 400)
+  }
+  printWindow.addEventListener('afterprint', removeFrame)
+  window.setTimeout(() => {
+    printWindow.focus()
     printWindow.print()
-    printWindow.close()
-  }, 300)
+  }, 400)
+}
+
+async function downloadClaimTicket(repair: Repair) {
+  const frame = document.createElement('iframe')
+  frame.setAttribute('title', 'Customer job card download')
+  frame.style.position = 'fixed'
+  frame.style.left = '-10000px'
+  frame.style.top = '0'
+  frame.style.width = '800px'
+  frame.style.height = '1400px'
+  frame.style.border = '0'
+  document.body.appendChild(frame)
+
+  try {
+    const doc = frame.contentDocument
+    if (!doc) throw new Error('Could not prepare the ticket')
+    doc.open()
+    doc.write(ticketMarkup(repair))
+    doc.close()
+    await new Promise((resolve) => window.setTimeout(resolve, 250))
+    const page = doc.querySelector('.page') as HTMLElement | null
+    if (!page) throw new Error('Could not prepare the ticket')
+
+    const [{ default: jsPDF }, { default: html2canvas }] = await Promise.all([
+      import('jspdf'),
+      import('html2canvas'),
+    ])
+    const canvas = await html2canvas(page, {
+      scale: 2,
+      backgroundColor: '#ffffff',
+      windowWidth: 800,
+    })
+    const image = canvas.toDataURL('image/png')
+    const pdf = new jsPDF('p', 'mm', 'a4')
+    const pageWidth = 210
+    const pageHeight = 297
+    const imageHeight = (canvas.height * pageWidth) / canvas.width
+    let heightLeft = imageHeight
+    let position = 0
+    pdf.addImage(image, 'PNG', 0, position, pageWidth, imageHeight)
+    heightLeft -= pageHeight
+    while (heightLeft > 8) {
+      position = heightLeft - imageHeight
+      pdf.addPage()
+      pdf.addImage(image, 'PNG', 0, position, pageWidth, imageHeight)
+      heightLeft -= pageHeight
+    }
+    pdf.save(`${repair.repairNumber}.pdf`)
+  } finally {
+    frame.remove()
+  }
 }
 
 export default function RepairsPage() {
@@ -226,6 +307,13 @@ export default function RepairsPage() {
     amountPaid: '',
     notes: '',
   })
+  const [stock, setStock] = useState<Array<{ _id: string; name: string; price: number; stock: number }>>([])
+  const [partQuery, setPartQuery] = useState('')
+  const [parts, setParts] = useState<Array<{ source: 'inventory' | 'outside'; inventoryId?: string; name: string; quantity: number; unitPrice: number; buyPrice?: number }>>([])
+  const [outsideOpen, setOutsideOpen] = useState(false)
+  const [outsideName, setOutsideName] = useState('')
+  const [outsidePrice, setOutsidePrice] = useState('')
+  const [promptingId, setPromptingId] = useState('')
   const [image, setImage] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState('')
 
@@ -254,6 +342,15 @@ export default function RepairsPage() {
   useEffect(() => {
     void load()
   }, [token])
+
+  useEffect(() => {
+    if (!token || !formOpen) return
+    void fetch('/api/inventory?limit=200&lite=1&sortBy=name&sortOrder=asc', {
+      headers: { Authorization: `Bearer ${token}` },
+    }).then((response) => response.json()).then((data) => {
+      setStock(Array.isArray(data.data) ? data.data : [])
+    }).catch(() => setStock([]))
+  }, [token, formOpen])
 
   const technicians = useMemo(
     () => [...new Set(repairs.map((repair) => repair.technicianName).filter(Boolean))].sort(),
@@ -334,6 +431,8 @@ export default function RepairsPage() {
     try {
       const body = new FormData()
       Object.entries(form).forEach(([key, value]) => body.append(key, value))
+      body.append('laborPrice', form.price || '0')
+      body.append('parts', JSON.stringify(parts))
       if (image) body.append('image', image)
       const response = await fetch('/api/repairs', {
         method: 'POST',
@@ -366,6 +465,10 @@ export default function RepairsPage() {
         notes: '',
       })
       onImage(null)
+      setParts([])
+      setOutsideOpen(false)
+      setOutsideName('')
+      setOutsidePrice('')
       setFormOpen(false)
       setNotice(`Saved ${data.repair.repairNumber}. Print the ticket for ${data.repair.customerName}.`)
       printClaimTicket(data.repair)
@@ -374,6 +477,46 @@ export default function RepairsPage() {
       setError(err instanceof Error ? err.message : 'Could not save the repair')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const promptMpesa = async (repair: Repair) => {
+    if (!token) return
+    setPromptingId(repair.id)
+    setError('')
+    try {
+      const response = await fetch(`/api/repairs/${repair.id}/pay`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ phone: repair.customerPhone }),
+      })
+      const data = await response.json()
+      if (!response.ok || !data.success) throw new Error(data.error || 'Could not send the M-Pesa prompt')
+      setNotice(`M-Pesa prompt sent for ${data.orderNumber || repair.repairNumber}.`)
+      const checkoutRequestId = data.checkoutRequestId as string
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 3000))
+        const statusResponse = await fetch(`/api/mpesa/status/${checkoutRequestId}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        const status = await statusResponse.json()
+        const paymentStatus = status.order?.paymentStatus
+        if (paymentStatus === 'paid' || paymentStatus === 'partial') {
+          setNotice(`Payment received for ${status.order?.orderNumber || repair.repairNumber}.`)
+          await load()
+          return
+        }
+        if (paymentStatus === 'failed') {
+          throw new Error(status.order?.resultDescription || 'The customer did not complete the M-Pesa prompt')
+        }
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'M-Pesa prompt failed')
+    } finally {
+      setPromptingId('')
     }
   }
 
@@ -522,9 +665,71 @@ export default function RepairsPage() {
                 <option value="fix">Just fix it</option>
               </select>
             </div>
+            <div className="space-y-2 md:col-span-2 rounded-lg border bg-slate-50 p-3">
+              <Label>Parts from inventory</Label>
+              <p className="text-xs text-gray-500">These prices are added to the bill and are not part of the 40% repair share.</p>
+              <Input className="mt-2 h-12 bg-white text-base" value={partQuery} onChange={(event) => setPartQuery(event.target.value)} placeholder="Search stock by name" />
+              <div className="mt-2 grid max-h-52 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
+                {stock.filter((item) => item.name.toLowerCase().includes(partQuery.trim().toLowerCase())).slice(0, 12).map((item) => (
+                  <button
+                    key={item._id}
+                    type="button"
+                    className="flex items-center justify-between gap-2 rounded-md border bg-white px-3 py-2 text-left"
+                    onClick={() => setParts((current) => {
+                      const existing = current.find((part) => part.inventoryId === item._id)
+                      if (existing) {
+                        return current.map((part) => part.inventoryId === item._id ? { ...part, quantity: part.quantity + 1 } : part)
+                      }
+                      return [...current, { source: 'inventory', inventoryId: item._id, name: item.name, quantity: 1, unitPrice: Number(item.price) || 0 }]
+                    })}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{item.name}</span>
+                      <span className="text-xs text-gray-500">{item.stock} in stock</span>
+                    </span>
+                    <span className="shrink-0 font-semibold">{money.format(Number(item.price) || 0)}</span>
+                  </button>
+                ))}
+              </div>
+              <label className="mt-3 flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={outsideOpen} onChange={(event) => setOutsideOpen(event.target.checked)} />
+                Not in inventory — buy from another shop
+              </label>
+              {outsideOpen && (
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_140px_auto]">
+                  <Input className="h-12 bg-white text-base" value={outsideName} onChange={(event) => setOutsideName(event.target.value)} placeholder="Part name" />
+                  <Input className="h-12 bg-white text-base" inputMode="decimal" value={outsidePrice} onChange={(event) => setOutsidePrice(event.target.value)} placeholder="Buy price" />
+                  <Button type="button" className="h-12" onClick={() => {
+                    const buy = Number(outsidePrice)
+                    if (!outsideName.trim() || !Number.isFinite(buy) || buy < 0) return
+                    setParts((current) => [...current, { source: 'outside', name: outsideName.trim(), quantity: 1, unitPrice: buy, buyPrice: buy }])
+                    setOutsideName('')
+                    setOutsidePrice('')
+                  }}>Add</Button>
+                </div>
+              )}
+              {parts.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  {parts.map((part, index) => (
+                    <div key={`${part.name}-${index}`} className="flex items-center justify-between gap-2 text-sm">
+                      <span className="min-w-0 truncate">{part.name} × {part.quantity} {part.source === 'outside' ? '(outside)' : ''}</span>
+                      <span className="flex items-center gap-2">
+                        {money.format(part.unitPrice * part.quantity)}
+                        <button type="button" className="text-red-600" onClick={() => setParts((current) => current.filter((_, item) => item !== index))}>Remove</button>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
             <div className="space-y-2">
-              <Label htmlFor="price">Price to be paid (Ksh)</Label>
-              <Input id="price" className="h-12 text-base" inputMode="decimal" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="1500" required />
+              <Label htmlFor="price">Repair labour only (Ksh)</Label>
+              <Input id="price" className="h-12 text-base" inputMode="decimal" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="Labour charge. 40% is on this only." required />
+              <p className="text-xs text-gray-600">
+                Parts {money.format(parts.reduce((sum, part) => sum + part.unitPrice * part.quantity, 0))}
+                {' · '}Total {money.format((Number(form.price) || 0) + parts.reduce((sum, part) => sum + part.unitPrice * part.quantity, 0))}
+                {' · '}Worker 40% of labour {money.format(Math.round((Number(form.price) || 0) * 0.4))}
+              </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="amountPaid">Paid now (optional)</Label>
@@ -567,7 +772,11 @@ export default function RepairsPage() {
           <p className="break-words text-sm text-gray-600">{repair.repairType} · {repair.repairNumber}</p>
           <p className="break-words text-sm text-gray-600">{repair.customerName}{repair.customerPhone ? ` · ${repair.customerPhone}` : ''}</p>
           {isSuperAdmin && <p className="text-sm font-medium text-blue-800">Logged by {repair.technicianName}</p>}
-          <p className="text-sm text-emerald-800">40% to send {money.format(repair.technicianDue || 0)} of {money.format(repair.technicianShare || 0)}</p>
+          <p className="text-sm text-emerald-800">40% of labour to send {money.format(repair.technicianDue || 0)} of {money.format(repair.technicianShare || 0)}. Parts are excluded.</p>
+          {repair.orderNumber && <p className="text-xs text-gray-500">Order {repair.orderNumber}</p>}
+          {(repair.parts || []).length > 0 && (
+            <p className="break-words text-xs text-gray-600">Parts: {(repair.parts || []).map((part) => `${part.name} × ${part.quantity}`).join(', ')}</p>
+          )}
           <p className="text-xs text-gray-500">{repair.loggedAtLabel}</p>
         </div>
         <div className="min-w-0 sm:text-right">
@@ -602,8 +811,16 @@ export default function RepairsPage() {
           }}
           placeholder="Amount paid"
         />
-        <Button variant="outline" className="h-12 w-full sm:col-span-2" onClick={() => printClaimTicket(repair)}>
-          <Printer className="mr-1 h-4 w-4" /> Print customer ticket
+        {repair.balance > 0 && (
+          <Button className="h-12 w-full sm:col-span-2" disabled={promptingId === repair.id} onClick={() => void promptMpesa(repair)}>
+            {promptingId === repair.id ? 'Waiting for M-Pesa...' : 'Prompt M-Pesa'}
+          </Button>
+        )}
+        <Button variant="outline" className="h-12 w-full" onClick={() => printClaimTicket(repair)}>
+          <Printer className="mr-1 h-4 w-4" /> Print
+        </Button>
+        <Button variant="outline" className="h-12 w-full" onClick={() => void downloadClaimTicket(repair).catch(() => window.alert('Could not download the ticket. Try again.'))}>
+          <Download className="mr-1 h-4 w-4" /> Download PDF
         </Button>
         {isSuperAdmin && (
           <Button variant="outline" className="h-12 w-full text-red-600 sm:col-span-2" onClick={() => void removeRepair(repair)}>

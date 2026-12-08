@@ -12,7 +12,7 @@ function authorizeMpesa(request: NextRequest) {
   const token = getTokenFromRequest(request);
   if (!token) return null;
   const decoded = verifyToken(token);
-  if (!decoded || !['admin', 'superadmin', 'manager', 'user'].includes(decoded.role)) {
+  if (!decoded || !['admin', 'superadmin', 'manager', 'user', 'repairs'].includes(decoded.role)) {
     return null;
   }
   return decoded;

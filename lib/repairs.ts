@@ -29,8 +29,17 @@ export const REPAIR_STATUSES: RepairStatus[] = [
 
 export const TECHNICIAN_SHARE = 0.4;
 
-export function technicianShareKes(amountPaid: number) {
-  return Math.round(Math.max(0, Number(amountPaid) || 0) * TECHNICIAN_SHARE);
+export function partsTotalOf(parts?: Array<{ quantity?: number; unitPrice?: number }>) {
+  return (parts || []).reduce((sum, part) => {
+    const quantity = Math.max(0, Number(part.quantity) || 0);
+    const unitPrice = Math.max(0, Number(part.unitPrice) || 0);
+    return sum + quantity * unitPrice;
+  }, 0);
+}
+
+export function technicianShareKes(amountPaid: number, partsTotal = 0) {
+  const laborPaid = Math.max(0, (Number(amountPaid) || 0) - Math.max(0, partsTotal));
+  return Math.round(laborPaid * TECHNICIAN_SHARE);
 }
 
 export function presentRepair(job: {
@@ -61,13 +70,20 @@ export function presentRepair(job: {
   technicianName: string;
   technicianEmail?: string;
   technicianPaidOut?: number;
+  laborPrice?: number;
+  parts?: Array<{ quantity?: number; unitPrice?: number; source?: string; inventoryId?: string; name?: string; buyPrice?: number }>;
+  orderId?: unknown;
+  orderNumber?: string;
   loggedAt: Date;
   readyAt?: Date;
   collectedAt?: Date;
 }) {
   const price = Number(job.price) || 0;
   const amountPaid = Number(job.amountPaid) || 0;
-  const technicianShare = technicianShareKes(amountPaid);
+  const parts = job.parts || [];
+  const partsTotal = partsTotalOf(parts);
+  const laborPrice = Number(job.laborPrice ?? Math.max(0, price - partsTotal)) || 0;
+  const technicianShare = technicianShareKes(amountPaid, partsTotal);
   const technicianPaidOut = Math.min(technicianShare, Math.max(0, Number(job.technicianPaidOut) || 0));
   return {
     id: String(job._id),
@@ -88,6 +104,9 @@ export function presentRepair(job: {
     warranty: job.warranty || '',
     fixChoice: job.fixChoice || '',
     price,
+    laborPrice,
+    partsTotal,
+    parts,
     amountPaid,
     balance: Math.max(0, price - amountPaid),
     technicianShare,
@@ -101,6 +120,8 @@ export function presentRepair(job: {
     technicianId: String(job.technicianId),
     technicianName: job.technicianName,
     technicianEmail: job.technicianEmail || '',
+    orderId: job.orderId ? String(job.orderId) : '',
+    orderNumber: job.orderNumber || '',
     loggedAt: job.loggedAt,
     loggedAtLabel: formatKenyaDateTime(job.loggedAt),
     loggedAtDate: formatKenyaDate(job.loggedAt),
