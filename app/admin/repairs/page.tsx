@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { buildRepairWorkOrderPdf } from '@/lib/repair-work-order-pdf'
 
 type Repair = {
   id: string
@@ -98,298 +99,53 @@ function choiceLabel(value: string, map: Record<string, string>) {
   return map[value] || value || '—'
 }
 
-function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-}
-
-function ticketMarkup(repair: Repair) {
-  const row = (label: string, value: string) => `
-    <div class="row"><span>${label}</span><strong>${escapeHtml(value || '—')}</strong></div>`
-  const box = (current: string, value: string) => (current === value ? '[x]' : '[ ]')
-
-  const html = `<!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8" />
-      <title>Repair ticket ${escapeHtml(repair.repairNumber)}</title>
-      <style>
-        * { box-sizing: border-box; }
-        body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #111; }
-        .page { max-width: 720px; margin: 0 auto; padding: 16px 16px 120px; }
-        .stamp { display: block; width: 280px; margin: 18px auto 0; border: 3px solid #5b21b6; color: #5b21b6; padding: 8px 16px 10px; text-align: center; background: #fff; }
-        .stamp .name { font-size: 16px; font-weight: 800; letter-spacing: 0.04em; }
-        .stamp .tel { margin-top: 4px; font-weight: 700; }
-        .stamp .date { margin-top: 8px; text-align: left; font-weight: 700; }
-        h2 { font-size: 16px; margin: 14px 0 4px; }
-        .jobno { font-size: 20px; font-weight: 800; }
-        .row { display: block; border-bottom: 1px solid #e6e8f2; padding: 8px 0 7px; font-size: 14px; }
-        .row span { display: block; color: #263C7C; font-size: 11px; font-weight: 700; }
-        .row strong { display: block; margin-top: 2px; text-align: left; font-weight: 500; color: #111; }
-        .terms { font-size: 11px; line-height: 1.45; margin-top: 14px; }
-        .terms h3 { font-size: 13px; margin: 0 0 6px; }
-        .terms p { margin: 0 0 8px; }
-        .sign { margin-top: 18px; display: flex; justify-content: space-between; gap: 24px; }
-        .line { border-bottom: 1px solid #111; min-width: 180px; height: 28px; }
-        @media print {
-          .page { max-width: none; padding: 8mm 12mm 42mm; }
-          .stamp {
-            position: fixed;
-            bottom: 8mm;
-            left: 50%;
-            width: 78mm;
-            margin: 0;
-            transform: translateX(-50%) rotate(-2deg);
-            z-index: 20;
-            background: rgba(255,255,255,0.92);
-          }
-          * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        }
-      </style>
-    </head>
-    <body>
-      <div class="page">
-        <h2>Computer Repair Work Order</h2>
-        <div class="jobno">${escapeHtml(repair.repairNumber)}</div>
-        <p>Bring this job card when you come to collect the item.</p>
-        ${row('Customer', repair.customerName)}
-        ${row('Phone', repair.customerPhone)}
-        ${row('Equipment', `${box(repair.equipmentType, 'Desktop computer')} Desktop  ${box(repair.equipmentType, 'Laptop')} Laptop  ${box(repair.equipmentType, 'Monitor')} Monitor  ${box(repair.equipmentType, 'Printer')} Printer  ${box(repair.equipmentType, 'Other')} Other`)}
-        ${row('Item', repair.item)}
-        ${row('Brand', repair.brand)}
-        ${row('Model', repair.modelName)}
-        ${row('Serial number', repair.serialNumber)}
-        ${row('Checked in with item', repair.accessories)}
-        ${row('Repair', repair.repairType)}
-        ${row('Problem / work to be done', repair.problem)}
-        ${row('Work done', repair.workDone)}
-        ${row('Device password', repair.devicePassword || 'None')}
-        ${row('Delete files to reinstall if needed', `${box(repair.deleteFiles, 'yes')} Yes   ${box(repair.deleteFiles, 'no')} No`)}
-        ${row('Under warranty', `${box(repair.warranty, 'yes')} Yes   ${box(repair.warranty, 'no')} No   ${box(repair.warranty, 'unknown')} Don't know`)}
-        ${row('If not under warranty', `${box(repair.fixChoice, 'estimate')} Call with estimate   ${box(repair.fixChoice, 'fix')} Just fix it`)}
-        ${row('Price', money.format(repair.price))}
-        ${row('Paid now', money.format(repair.amountPaid))}
-        ${row('Balance on collection', money.format(repair.balance))}
-        ${row('Received by', repair.technicianName)}
-        <div class="terms">
-          <h3>Terms and conditions</h3>
-          <p><strong>1. Inspection and diagnosis.</strong> Every device is inspected before repair starts. A diagnosis fee may apply if you choose not to proceed after the quotation. The estimate and time may change if more faults are found.</p>
-          <p><strong>2. Your data and backup.</strong> You must back up your data before handing in the device. Omotech-Hub Computers is not liable for data loss, corruption, or a privacy breach during repair. Data recovery, if you ask for it, is charged separately.</p>
-          <p><strong>3. Repair authorisation.</strong> By signing this job card you allow Omotech-Hub Computers to open the device and replace parts as needed. Parts may be genuine, OEM, or good-quality compatible parts, depending on what is available and what you request.</p>
-          <p><strong>4. Time to repair.</strong> The time given is an estimate and may change because of parts, extra faults, or other complications. Delays will be communicated. Work is not guaranteed to finish in less than the time needed to get parts.</p>
-          <p><strong>5. Warranty.</strong> Repairs carry a 60-day warranty on the replaced parts and the workmanship. The warranty is void if someone else tampers with the device, or if damage comes from misuse, liquid, a power surge, or an accident. Software problems, viruses, and programs you install are not covered.</p>
-          <p><strong>6. Payment.</strong> Full payment is due when you collect the device. The device is released only after payment is received in full. A balance still unpaid after 10 days may be charged storage of Ksh 50 per day.</p>
-          <p><strong>7. Uncollected devices.</strong> A device not collected within 60 days after you are notified may be sold, recycled, or disposed of to recover costs. Reasonable attempts will be made to contact you before that.</p>
-          <p><strong>8. Liability.</strong> Omotech-Hub Computers is not responsible for faults that were already there, or for indirect or consequential loss. Liability is limited to the cost of the repair provided.</p>
-          <p><strong>9. Your agreement.</strong> By signing, you confirm that you have read and agreed to these terms, and that the details on this job card are correct.</p>
-        </div>
-        <div class="sign">
-          <div>Customer signature<div class="line"></div></div>
-          <div>Date<div class="line"></div></div>
-        </div>
-        <div class="stamp">
-          <div class="name">OMOTECH-HUB COMPUTERS</div>
-          <div class="tel">Tel: 0740 802 704</div>
-          <div class="date">Date: ${escapeHtml(repair.loggedAtDate || repair.loggedAtLabel)}</div>
-        </div>
-      </div>
-    </body>
-    </html>`
-
-  return html
-}
-
-function printClaimTicket(repair: Repair) {
-  const html = ticketMarkup(repair)
-  const frame = document.createElement('iframe')
-  frame.setAttribute('title', 'Customer job card')
-  frame.style.position = 'fixed'
-  frame.style.right = '0'
-  frame.style.bottom = '0'
-  frame.style.width = '0'
-  frame.style.height = '0'
-  frame.style.border = '0'
-  document.body.appendChild(frame)
-
-  const doc = frame.contentDocument
-  const printWindow = frame.contentWindow
-  if (!doc || !printWindow) {
-    frame.remove()
-    window.alert('Could not prepare the customer ticket.')
-    return
-  }
-
-  doc.open()
-  doc.write(html)
-  doc.close()
-
-  const removeFrame = () => {
-    window.setTimeout(() => frame.remove(), 400)
-  }
-  printWindow.addEventListener('afterprint', removeFrame)
-  window.setTimeout(() => {
-    printWindow.focus()
-    printWindow.print()
-  }, 400)
+async function claimPdf(repair: Repair) {
+  const bytes = await buildRepairWorkOrderPdf(repair)
+  return new Blob([bytes], { type: 'application/pdf' })
 }
 
 async function downloadClaimTicket(repair: Repair) {
-  const { default: jsPDF } = await import('jspdf')
-  const pdf = new jsPDF('p', 'mm', 'a4')
-  const left = 16
-  const right = 194
-  const width = right - left
-  const bottom = 250
-  let y = 16
+  const blob = await claimPdf(repair)
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${repair.repairNumber || 'work-order'}.pdf`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500)
+}
 
-  const stampPage = () => {
-    const boxW = 88
-    const boxH = 22
-    const angle = -2.5 * Math.PI / 180
-    const cx = 105
-    const cy = 274
-    const x0 = cx - boxW / 2
-    const y0 = cy - boxH / 2
-    const corners = [
-      [x0, y0],
-      [x0 + boxW, y0],
-      [x0 + boxW, y0 + boxH],
-      [x0, y0 + boxH],
-    ].map(([px, py]) => {
-      const dx = px - cx
-      const dy = py - cy
-      return [
-        cx + dx * Math.cos(angle) - dy * Math.sin(angle),
-        cy + dx * Math.sin(angle) + dy * Math.cos(angle),
-      ]
-    })
-    pdf.setDrawColor(91, 33, 182)
-    pdf.setLineWidth(0.7)
-    pdf.line(corners[0][0], corners[0][1], corners[1][0], corners[1][1])
-    pdf.line(corners[1][0], corners[1][1], corners[2][0], corners[2][1])
-    pdf.line(corners[2][0], corners[2][1], corners[3][0], corners[3][1])
-    pdf.line(corners[3][0], corners[3][1], corners[0][0], corners[0][1])
-    pdf.setTextColor(91, 33, 182)
-    pdf.setFont('helvetica', 'bold')
-    pdf.setFontSize(11)
-    pdf.text('OMOTECH-HUB COMPUTERS', cx, cy - 5, { align: 'center', angle: -2.5 })
-    pdf.setFontSize(10)
-    pdf.text('Tel: 0740 802 704', cx, cy + 1, { align: 'center', angle: -2.5 })
-    pdf.text(`Date: ${repair.loggedAtDate || repair.loggedAtLabel || ''}`, cx - 36, cy + 7, { angle: -2.5 })
+async function printClaimTicket(repair: Repair) {
+  try {
+    const blob = await claimPdf(repair)
+    const url = URL.createObjectURL(blob)
+    const frame = document.createElement('iframe')
+    frame.setAttribute('title', 'Customer job card')
+    frame.style.position = 'fixed'
+    frame.style.right = '0'
+    frame.style.bottom = '0'
+    frame.style.width = '0'
+    frame.style.height = '0'
+    frame.style.border = '0'
+    frame.src = url
+    document.body.appendChild(frame)
+    frame.onload = () => {
+      const win = frame.contentWindow
+      if (!win) return
+      const cleanup = () => {
+        window.setTimeout(() => {
+          frame.remove()
+          URL.revokeObjectURL(url)
+        }, 400)
+      }
+      win.addEventListener('afterprint', cleanup)
+      win.focus()
+      win.print()
+    }
+  } catch {
+    window.alert('Could not prepare the customer ticket.')
   }
-
-  const newPage = () => {
-    pdf.addPage()
-    y = 16
-  }
-
-  const room = (height: number) => {
-    if (y + height > bottom) newPage()
-  }
-
-  const writeLines = (lines: string[], size: number, style: 'normal' | 'bold', color: [number, number, number]) => {
-    lines.forEach((line) => {
-      room(6)
-      pdf.setFont('helvetica', style)
-      pdf.setFontSize(size)
-      pdf.setTextColor(color[0], color[1], color[2])
-      pdf.text(line, left, y)
-      y += 5.2
-    })
-  }
-
-  const field = (label: string, value: string) => {
-    room(16)
-    writeLines([label], 9, 'bold', [38, 60, 124])
-    pdf.setFont('helvetica', 'normal')
-    pdf.setFontSize(11)
-    const lines = pdf.splitTextToSize(value || '—', width)
-    writeLines(lines, 11, 'normal', [17, 24, 39])
-    y += 1
-    pdf.setDrawColor(230, 232, 242)
-    pdf.setLineWidth(0.2)
-    pdf.line(left, y, right, y)
-    y += 4
-  }
-
-  const mark = (current: string, value: string, label: string) => `${current === value ? '[x]' : '[ ]'} ${label}`
-
-  writeLines(['Computer Repair Work Order'], 14, 'bold', [38, 60, 124])
-  y += 1
-  writeLines([repair.repairNumber || ''], 16, 'bold', [17, 24, 39])
-  writeLines(['Bring this job card when you come to collect the item.'], 10, 'normal', [75, 85, 99])
-  y += 2
-  field('Customer', repair.customerName)
-  field('Phone', repair.customerPhone)
-  field('Equipment', [
-    mark(repair.equipmentType, 'Desktop computer', 'Desktop'),
-    mark(repair.equipmentType, 'Laptop', 'Laptop'),
-    mark(repair.equipmentType, 'Monitor', 'Monitor'),
-    mark(repair.equipmentType, 'Printer', 'Printer'),
-    mark(repair.equipmentType, 'Other', 'Other'),
-  ].join('   '))
-  field('Item', repair.item)
-  field('Brand', repair.brand)
-  field('Model', repair.modelName)
-  field('Serial number', repair.serialNumber)
-  field('Checked in with item', repair.accessories)
-  field('Repair', repair.repairType)
-  field('Problem / work to be done', repair.problem)
-  field('Work done', repair.workDone)
-  field('Device password', repair.devicePassword || 'None')
-  field('Delete files to reinstall if needed', `${mark(repair.deleteFiles, 'yes', 'Yes')}    ${mark(repair.deleteFiles, 'no', 'No')}`)
-  field('Under warranty', `${mark(repair.warranty, 'yes', 'Yes')}    ${mark(repair.warranty, 'no', 'No')}    ${mark(repair.warranty, 'unknown', "Don't know")}`)
-  field('If not under warranty', `${mark(repair.fixChoice, 'estimate', 'Call with estimate')}    ${mark(repair.fixChoice, 'fix', 'Just fix it')}`)
-  field('Price', money.format(repair.price))
-  field('Paid now', money.format(repair.amountPaid))
-  field('Balance on collection', money.format(repair.balance))
-  field('Received by', repair.technicianName)
-
-  const terms = [
-    'Terms and conditions',
-    '1. Inspection and diagnosis. Every device is inspected before repair starts. A diagnosis fee may apply if you choose not to proceed after the quotation. The estimate and time may change if more faults are found.',
-    '2. Your data and backup. You must back up your data before handing in the device. Omotech-Hub Computers is not liable for data loss, corruption, or a privacy breach during repair. Data recovery, if you ask for it, is charged separately.',
-    '3. Repair authorisation. By signing this job card you allow Omotech-Hub Computers to open the device and replace parts as needed. Parts may be genuine, OEM, or good-quality compatible parts.',
-    '4. Time to repair. The time given is an estimate and may change because of parts, extra faults, or other complications. Delays will be communicated.',
-    '5. Warranty. Repairs carry a 60-day warranty on the replaced parts and the workmanship. It is void if someone else tampers with the device, or if damage comes from misuse, liquid, a power surge, or an accident. Software problems, viruses, and programs you install are not covered.',
-    '6. Payment. Full payment is due when you collect the device. The device is released only after payment is received in full. A balance still unpaid after 10 days may be charged storage of Ksh 50 per day.',
-    '7. Uncollected devices. A device not collected within 60 days after you are notified may be sold, recycled, or disposed of. Reasonable attempts will be made to contact you first.',
-    '8. Liability. Omotech-Hub Computers is not responsible for faults that were already there, or for indirect loss. Liability is limited to the cost of the repair provided.',
-    '9. Your agreement. By signing, you confirm that you have read and agreed to these terms, and that the details on this job card are correct.',
-  ]
-  y += 2
-  terms.forEach((paragraph, index) => {
-    const size = index === 0 ? 12 : 9
-    pdf.setFont('helvetica', index === 0 ? 'bold' : 'normal')
-    pdf.setFontSize(size)
-    const lines = pdf.splitTextToSize(paragraph, width)
-    writeLines(lines, size, index === 0 ? 'bold' : 'normal', index === 0 ? [38, 60, 124] : [17, 24, 39])
-    y += 2.5
-  })
-
-  room(22)
-  y += 6
-  pdf.setFont('helvetica', 'normal')
-  pdf.setFontSize(10)
-  pdf.setTextColor(17, 24, 39)
-  pdf.text('Customer signature', left, y)
-  pdf.text('Date', 120, y)
-  y += 10
-  pdf.setDrawColor(17, 24, 39)
-  pdf.setLineWidth(0.3)
-  pdf.line(left, y, 100, y)
-  pdf.line(120, y, right, y)
-
-  const pageCount = pdf.getNumberOfPages()
-  for (let page = 1; page <= pageCount; page += 1) {
-    pdf.setPage(page)
-    stampPage()
-  }
-
-  pdf.save(`${repair.repairNumber}.pdf`)
 }
 
 export default function RepairsPage() {
