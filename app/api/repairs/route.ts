@@ -76,9 +76,19 @@ export async function GET(request: NextRequest) {
   ]);
   for (const job of jobs) {
     if (!job.orderId) continue;
-    const order = await Order.findById(job.orderId).select('paymentStatus amountPaid').lean();
+    const order = await Order.findById(job.orderId).select('paymentStatus amountPaid phoneNumber mpesaReceiptNumber').lean();
     const paid = Number(order?.amountPaid) || 0;
-    if (order && (order.paymentStatus === 'paid' || order.paymentStatus === 'partial') && paid > (Number(job.amountPaid) || 0)) {
+    const currentPaid = Number(job.amountPaid) || 0;
+    if (order && (order.paymentStatus === 'paid' || order.paymentStatus === 'partial') && paid > currentPaid) {
+      job.payments = job.payments || [];
+      job.payments.push({
+        amount: paid - currentPaid,
+        method: 'mpesa',
+        phone: order.phoneNumber || job.customerPhone || '',
+        receipt: order.mpesaReceiptNumber || '',
+        note: 'M-Pesa payment',
+        paidAt: new Date(),
+      });
       job.amountPaid = paid;
       job.paymentStatus = repairPaymentStatus(job.price, paid);
       await job.save();
@@ -169,6 +179,7 @@ export async function POST(request: NextRequest) {
       fixChoice,
       price,
       amountPaid,
+      payments: amountPaid > 0 ? [{ amount: amountPaid, method: 'cash', note: 'Paid when the repair was logged', paidAt: new Date() }] : [],
       paymentStatus: repairPaymentStatus(price, amountPaid),
       status: 'received',
       notes,

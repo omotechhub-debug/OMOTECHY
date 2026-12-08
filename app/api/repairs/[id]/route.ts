@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import RepairJob, { RepairStatus } from '@/lib/models/RepairJob';
 import { isRepairActor, loadRepairActor, partsTotalOf, presentRepair, REPAIR_STATUSES, repairPaymentStatus } from '@/lib/repairs';
-import { parseRepairParts } from '@/lib/repair-sale';
+import { mergeRepairParts, parseRepairParts } from '@/lib/repair-sale';
 import Order from '@/lib/models/Order';
 
 export async function PATCH(
@@ -41,7 +41,17 @@ export async function PATCH(
     if (!Number.isFinite(amountPaid) || amountPaid < 0) {
       return NextResponse.json({ success: false, error: 'Invalid amount paid' }, { status: 400 });
     }
-    job.amountPaid = amountPaid;
+    const previous = Number(job.amountPaid) || 0;
+    if (amountPaid > previous) {
+      job.payments = job.payments || [];
+      job.payments.push({
+        amount: amountPaid - previous,
+        method: 'cash',
+        note: 'Recorded on the repair',
+        paidAt: new Date(),
+      });
+      job.amountPaid = amountPaid;
+    }
   }
   if (typeof body.workDone === 'string') job.workDone = body.workDone.trim();
   if (typeof body.notes === 'string') job.notes = body.notes.trim();
@@ -50,7 +60,7 @@ export async function PATCH(
     if (typeof body[field] === 'string') job[field] = body[field].trim();
   }
   if (Array.isArray(body.parts)) {
-    job.parts = parseRepairParts(body.parts);
+    job.parts = mergeRepairParts(job.parts || [], parseRepairParts(body.parts), actor.name || 'Staff');
   }
   if (body.laborPrice != null) {
     const laborPrice = Number(body.laborPrice);
@@ -68,7 +78,7 @@ export async function PATCH(
   if (job.orderId) {
     const services = [
       { serviceId: 'repair-labour', serviceName: 'Repair labour', quantity: 1, price: String(job.laborPrice || 0) },
-      ...(job.parts || []).map((part) => ({
+      ...(job.parts || []).filter((part) => !part.removed).map((part) => ({
         serviceId: part.source === 'inventory' ? String(part.inventoryId || '') : `outside-${String(part.name || '').slice(0, 20)}`,
         serviceName: part.source === 'outside' ? `${part.name} (bought outside)` : part.name,
         quantity: part.quantity,

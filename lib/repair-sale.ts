@@ -15,6 +15,55 @@ export type RepairPartInput = {
   buyPrice?: number;
 };
 
+export function mergeRepairParts(existing: Array<RepairPartInput & { removed?: boolean; removedAt?: Date; removedByName?: string; originalQuantity?: number; toObject?: () => RepairPartInput }>, incoming: RepairPartInput[], actorName: string) {
+  const keyOf = (part: { source?: string; inventoryId?: string; name?: string }) => `${part.source}|${part.inventoryId || ''}|${part.name}`
+  const plain = (part: RepairPartInput & { toObject?: () => RepairPartInput }) => (typeof part.toObject === 'function' ? part.toObject() : { ...part })
+  const unused = [...incoming]
+  const next: Array<Record<string, unknown>> = []
+  for (const old of existing || []) {
+    const current = plain(old) as RepairPartInput & { removed?: boolean; originalQuantity?: number }
+    if (current.removed) {
+      next.push(current)
+      continue
+    }
+    const index = unused.findIndex((part) => keyOf(part) === keyOf(current))
+    if (index === -1) {
+      next.push({
+        ...current,
+        removed: true,
+        removedAt: new Date(),
+        removedByName: actorName,
+        originalQuantity: current.originalQuantity || current.quantity,
+      })
+      continue
+    }
+    const match = unused.splice(index, 1)[0]
+    if (match.quantity < current.quantity) {
+      next.push({
+        ...current,
+        removed: true,
+        removedAt: new Date(),
+        removedByName: actorName,
+        originalQuantity: current.originalQuantity || current.quantity,
+      })
+      next.push({ ...match, removed: false, originalQuantity: match.quantity, addedAt: new Date() })
+    } else {
+      next.push({
+        ...current,
+        quantity: match.quantity,
+        unitPrice: match.unitPrice,
+        buyPrice: match.buyPrice,
+        originalQuantity: current.originalQuantity || current.quantity,
+        removed: false,
+      })
+    }
+  }
+  for (const part of unused) {
+    next.push({ ...part, removed: false, originalQuantity: part.quantity, addedAt: new Date() })
+  }
+  return next
+}
+
 export function parseRepairParts(raw: unknown): RepairPartInput[] {
   const list = Array.isArray(raw) ? raw : [];
   return list.map((part) => {
@@ -51,7 +100,7 @@ export async function sellRepairParts(params: {
     return { orderId: String(repair.orderId), orderNumber: repair.orderNumber || '' };
   }
 
-  const parts = repair.parts || [];
+  const parts = (repair.parts || []).filter((part) => !(part as { removed?: boolean }).removed);
   const phone = String(repair.customerPhone || '').trim();
   if (!phone) {
     throw new Error('Add the customer phone before selling parts or prompting M-Pesa');

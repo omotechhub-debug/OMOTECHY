@@ -31,7 +31,8 @@ type Repair = {
   fixChoice: string
   laborPrice?: number
   partsTotal?: number
-  parts?: Array<{ source?: string; name?: string; quantity?: number; unitPrice?: number }>
+  parts?: Array<{ source?: string; inventoryId?: string; name?: string; quantity?: number; unitPrice?: number; buyPrice?: number; removed?: boolean; removedByName?: string; removedAtLabel?: string; originalQuantity?: number }>
+  payments?: Array<{ amount: number; method: string; phone?: string; receipt?: string; note?: string; paidAtLabel?: string }>
   orderId?: string
   orderNumber?: string
   price: number
@@ -637,7 +638,7 @@ export default function RepairsPage() {
       amountPaid: String(repair.amountPaid || ''),
       notes: repair.notes || '',
     })
-    setParts((repair.parts || []).map((part) => ({
+    setParts((repair.parts || []).filter((part) => !part.removed).map((part) => ({
       source: part.source === 'outside' ? 'outside' : 'inventory',
       inventoryId: part.source === 'inventory' ? (part as { inventoryId?: string }).inventoryId : '',
       name: part.name || '',
@@ -949,7 +950,23 @@ export default function RepairsPage() {
           <p className="text-sm text-emerald-800">40% of labour to send {money.format(repair.technicianDue || 0)} of {money.format(repair.technicianShare || 0)}. Parts are excluded.</p>
           {repair.orderNumber && <p className="text-xs text-gray-500">Order {repair.orderNumber}</p>}
           {(repair.parts || []).length > 0 && (
-            <p className="break-words text-xs text-gray-600">Parts: {(repair.parts || []).map((part) => `${part.name} × ${part.quantity}`).join(', ')}</p>
+            <div className="space-y-1 text-xs">
+              {(repair.parts || []).map((part, index) => (
+                <p key={`${part.name}-${index}`} className={part.removed ? 'text-red-700 line-through' : 'text-gray-600'}>
+                  {part.removed ? 'Removed' : 'Part'}: {part.name} × {part.quantity}
+                  {part.originalQuantity && part.originalQuantity !== part.quantity ? ` (started as × ${part.originalQuantity})` : ''}
+                  {part.removed ? ` by ${part.removedByName || 'staff'} ${part.removedAtLabel || ''}` : ''}
+                </p>
+              ))}
+            </div>
+          )}
+          {(repair.payments || []).length > 0 && (
+            <div className="space-y-1 rounded-lg bg-[#F0F2FE] p-2 text-xs text-[#263C7C]">
+              <p className="font-semibold">Payments</p>
+              {(repair.payments || []).map((payment, index) => (
+                <p key={`${payment.paidAtLabel}-${index}`}>{payment.paidAtLabel}: {money.format(payment.amount)} · {payment.method}{payment.phone ? ` · ${payment.phone}` : ''}{payment.receipt ? ` · ${payment.receipt}` : ''}</p>
+              ))}
+            </div>
           )}
           <p className="text-xs text-gray-500">{repair.loggedAtLabel}</p>
         </div>
@@ -1074,7 +1091,12 @@ export default function RepairsPage() {
                 <p className="text-xs text-gray-500">{repair.repairType}</p>
               </td>
               <td className="px-3 py-3">{money.format(repair.price)}</td>
-              <td className="px-3 py-3">{money.format(repair.amountPaid)}</td>
+              <td className="px-3 py-3">
+                <p>{money.format(repair.amountPaid)}</p>
+                {(repair.payments || []).map((payment, index) => (
+                  <p key={`${payment.paidAtLabel}-${index}`} className="text-xs text-gray-500">{payment.paidAtLabel} {money.format(payment.amount)} {payment.method}</p>
+                ))}
+              </td>
               <td className="px-3 py-3">{money.format(repair.balance)}</td>
               <td className="px-3 py-3">{money.format(repair.technicianDue || 0)}</td>
               <td className="px-3 py-3">

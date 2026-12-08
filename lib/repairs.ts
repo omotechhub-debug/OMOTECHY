@@ -29,8 +29,9 @@ export const REPAIR_STATUSES: RepairStatus[] = [
 
 export const TECHNICIAN_SHARE = 0.4;
 
-export function partsTotalOf(parts?: Array<{ quantity?: number; unitPrice?: number }>) {
+export function partsTotalOf(parts?: Array<{ quantity?: number; unitPrice?: number; removed?: boolean }>) {
   return (parts || []).reduce((sum, part) => {
+    if (part.removed) return sum;
     const quantity = Math.max(0, Number(part.quantity) || 0);
     const unitPrice = Math.max(0, Number(part.unitPrice) || 0);
     return sum + quantity * unitPrice;
@@ -71,7 +72,8 @@ export function presentRepair(job: {
   technicianEmail?: string;
   technicianPaidOut?: number;
   laborPrice?: number;
-  parts?: Array<{ quantity?: number; unitPrice?: number; source?: string; inventoryId?: string; name?: string; buyPrice?: number }>;
+  parts?: Array<{ quantity?: number; unitPrice?: number; source?: string; inventoryId?: string; name?: string; buyPrice?: number; removed?: boolean; removedAt?: Date; removedByName?: string; originalQuantity?: number }>;
+  payments?: Array<{ amount?: number; method?: string; phone?: string; receipt?: string; note?: string; paidAt?: Date }>;
   orderId?: unknown;
   orderNumber?: string;
   loggedAt: Date;
@@ -106,7 +108,26 @@ export function presentRepair(job: {
     price,
     laborPrice,
     partsTotal,
-    parts,
+    parts: parts.map((part) => ({
+      source: part.source || 'inventory',
+      inventoryId: part.inventoryId || '',
+      name: part.name || '',
+      quantity: Number(part.quantity) || 0,
+      unitPrice: Number(part.unitPrice) || 0,
+      buyPrice: Number(part.buyPrice) || 0,
+      removed: Boolean(part.removed),
+      removedByName: part.removedByName || '',
+      removedAtLabel: part.removedAt ? formatKenyaDateTime(part.removedAt) : '',
+      originalQuantity: Number(part.originalQuantity) || Number(part.quantity) || 0,
+    })),
+    payments: (job.payments || []).map((payment) => ({
+      amount: Number(payment.amount) || 0,
+      method: payment.method || 'cash',
+      phone: payment.phone || '',
+      receipt: payment.receipt || '',
+      note: payment.note || '',
+      paidAtLabel: payment.paidAt ? formatKenyaDateTime(payment.paidAt) : '',
+    })),
     amountPaid,
     balance: Math.max(0, price - amountPaid),
     technicianShare,

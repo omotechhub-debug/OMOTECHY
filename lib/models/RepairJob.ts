@@ -28,6 +28,18 @@ export interface IRepairJob extends Document {
     quantity: number;
     unitPrice: number;
     buyPrice?: number;
+    removed?: boolean;
+    removedAt?: Date;
+    removedByName?: string;
+    originalQuantity?: number;
+  }>;
+  payments: Array<{
+    amount: number;
+    method: 'cash' | 'mpesa' | 'other';
+    phone?: string;
+    receipt?: string;
+    note?: string;
+    paidAt: Date;
   }>;
   price: number;
   amountPaid: number;
@@ -75,6 +87,21 @@ const RepairJobSchema = new Schema<IRepairJob>({
       quantity: { type: Number, required: true, min: 1 },
       unitPrice: { type: Number, required: true, min: 0 },
       buyPrice: { type: Number, default: 0, min: 0 },
+      removed: { type: Boolean, default: false },
+      removedAt: { type: Date },
+      removedByName: { type: String, default: '' },
+      originalQuantity: { type: Number, default: 0 },
+    }],
+    default: [],
+  },
+  payments: {
+    type: [{
+      amount: { type: Number, required: true, min: 0 },
+      method: { type: String, enum: ['cash', 'mpesa', 'other'], default: 'cash' },
+      phone: { type: String, default: '' },
+      receipt: { type: String, default: '' },
+      note: { type: String, default: '' },
+      paidAt: { type: Date, default: Date.now },
     }],
     default: [],
   },
