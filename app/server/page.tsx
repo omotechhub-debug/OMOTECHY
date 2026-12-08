@@ -81,7 +81,7 @@ function ServerControls() {
         <section className="flex items-center justify-between gap-4 rounded-2xl bg-white p-5 shadow-sm">
           <div>
             <h2 className="font-semibold text-[#263C7C]">Repairs</h2>
-            <p className="text-sm text-[#8B99B9]">Off closes the repair desk and its saving and payments.</p>
+            <p className="text-sm text-[#8B99B9]">Off shows “Please pay to access the functions” and the repair desk stops.</p>
           </div>
           <Switch checked={features.repairs} disabled={saving === 'repairs'} onCheckedChange={(checked) => void update({ repairs: checked })} />
         </section>

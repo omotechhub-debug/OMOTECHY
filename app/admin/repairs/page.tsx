@@ -1326,8 +1326,8 @@ export default function RepairsPage() {
     return (
       <div className="flex min-h-[70vh] items-center justify-center bg-[#F0F2FE] px-4">
         <div className="max-w-md rounded-2xl bg-[#263C7C] p-8 text-center text-white">
-          <h1 className="text-2xl font-bold">Repairs is turned off</h1>
-          <p className="mt-2 text-sm text-white/80">This page is switched off from the server controls.</p>
+          <h1 className="text-2xl font-bold">Please pay to access the functions</h1>
+          <p className="mt-2 text-sm text-white/80">Repairs is switched off until payment is made.</p>
         </div>
       </div>
     )

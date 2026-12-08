@@ -175,7 +175,7 @@ export async function loadRepairActor(request: NextRequest) {
   await connectDB();
   const features = await getServerFeatures();
   if (!features.repairs) {
-    return NextResponse.json({ success: false, error: 'Repairs is turned off' }, { status: 403 });
+    return NextResponse.json({ success: false, error: 'Please pay to access the functions' }, { status: 403 });
   }
   const user = await User.findById(decoded.userId).select('name email role isActive approved pagePermissions');
   if (!user || user.isActive === false || user.approved === false) {
