@@ -50,10 +50,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const storedToken = localStorage.getItem('authToken');
     const storedUser = localStorage.getItem('authUser');
     
+    let cancelled = false;
     if (storedToken && storedUser) {
       try {
         setToken(storedToken);
         setUser(JSON.parse(storedUser));
+        fetch('/api/auth/client-me', {
+          headers: { Authorization: `Bearer ${storedToken}` },
+        })
+          .then((response) => (response.ok ? response.json() : null))
+          .then((data) => {
+            if (cancelled || !data?.success || !data.user) return;
+            setUser(data.user);
+            localStorage.setItem('authUser', JSON.stringify(data.user));
+          })
+          .catch(() => {});
       } catch (error) {
         console.error('Error parsing stored auth data:', error);
         localStorage.removeItem('authToken');
@@ -62,6 +73,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     
     setIsLoading(false);
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const login = async (email: string, password: string) => {

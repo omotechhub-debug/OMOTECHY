@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { ASSIGNABLE_PAGES, canDeletePage, canEditPage, canViewPage } from '@/lib/permissions';
 
 interface PagePermission {
   page: string;
@@ -19,7 +20,9 @@ interface User {
   id: string;
   name: string;
   email: string;
-  role: string;
+  role: 'superadmin' | 'admin' | 'manager' | 'repairs' | 'user';
+  isActive?: boolean;
+  approved?: boolean;
   pagePermissions?: PagePermission[];
 }
 
@@ -36,7 +39,6 @@ const PAGE_LABELS: { [key: string]: string } = {
   pos: 'POS System',
   customers: 'Customers',
   services: 'Services',
-  categories: 'Categories',
   reports: 'Reports',
   users: 'User Management',
   expenses: 'Expenses',
@@ -47,6 +49,10 @@ const PAGE_LABELS: { [key: string]: string } = {
   settings: 'Settings',
   sms: 'SMS Settings',
   'social-media': 'Social Media',
+  inventory: 'Inventory',
+  'inventory-management': 'Inventory Management',
+  stations: 'Stations',
+  'ai-command-center': 'OMOTECH AI',
   repairs: 'Repairs'
 };
 
@@ -56,7 +62,6 @@ const PAGE_DESCRIPTIONS: { [key: string]: string } = {
   pos: 'Point of sale system for creating orders',
   customers: 'Manage customer information and data',
   services: 'Configure laundry services and pricing',
-  categories: 'Manage service categories',
   reports: 'View business reports and analytics',
   users: 'Manage user accounts and permissions',
   expenses: 'Track business expenses',
@@ -67,29 +72,14 @@ const PAGE_DESCRIPTIONS: { [key: string]: string } = {
   settings: 'System configuration and settings',
   sms: 'Configure TXTLINK SMS API key and sender ID (superadmin only)',
   'social-media': 'Manage social media links for website footer',
+  inventory: 'View and manage stock',
+  'inventory-management': 'Inventory reports and stock movement',
+  stations: 'Manage shop stations',
+  'ai-command-center': 'OMOTECH AI command center',
   repairs: 'Log devices, repair type, customer, and price'
 };
 
-// Default permissions for all pages
-const DEFAULT_PERMISSIONS: PagePermission[] = [
-  { page: 'dashboard', canView: true, canEdit: false, canDelete: false },
-  { page: 'orders', canView: true, canEdit: true, canDelete: false },
-  { page: 'pos', canView: true, canEdit: true, canDelete: false },
-  { page: 'customers', canView: true, canEdit: true, canDelete: false },
-  { page: 'services', canView: true, canEdit: false, canDelete: false },
-  { page: 'categories', canView: true, canEdit: false, canDelete: false },
-  { page: 'reports', canView: true, canEdit: false, canDelete: false },
-  { page: 'users', canView: false, canEdit: false, canDelete: false },
-  { page: 'expenses', canView: true, canEdit: false, canDelete: false },
-  { page: 'gallery', canView: true, canEdit: false, canDelete: false },
-  { page: 'testimonials', canView: true, canEdit: false, canDelete: false },
-  { page: 'promotions', canView: true, canEdit: false, canDelete: false },
-  { page: 'mpesa-transactions', canView: true, canEdit: true, canDelete: false },
-  { page: 'settings', canView: false, canEdit: false, canDelete: false },
-  { page: 'sms', canView: false, canEdit: false, canDelete: false },
-  { page: 'social-media', canView: true, canEdit: true, canDelete: false },
-  { page: 'repairs', canView: false, canEdit: false, canDelete: false }
-];
+const PERMISSION_PAGES = ASSIGNABLE_PAGES.filter((page) => page !== 'repairs');
 
 export default function UserPermissionsModal({ user, isOpen, onClose, onSave }: UserPermissionsModalProps) {
   const [permissions, setPermissions] = useState<PagePermission[]>([]);
@@ -101,22 +91,40 @@ export default function UserPermissionsModal({ user, isOpen, onClose, onSave }: 
   useEffect(() => {
     if (user && isOpen) {
       // Merge user's permissions with all possible pages
-      let userPermissions: PagePermission[] = [];
       const userPermMap = new Map<string, PagePermission>();
       if (user.pagePermissions && Array.isArray(user.pagePermissions)) {
         for (const perm of user.pagePermissions) {
           userPermMap.set(perm.page, perm);
         }
       }
-      userPermissions = DEFAULT_PERMISSIONS.map(defaultPerm => {
-        const userPerm = userPermMap.get(defaultPerm.page);
-        if (userPerm) {
-          return { ...defaultPerm, ...userPerm };
+      const permissionUser = {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        isActive: user.isActive !== false,
+        approved: user.approved !== false,
+        pagePermissions: user.pagePermissions || [],
+      };
+      const userPermissions = PERMISSION_PAGES.map((page) => {
+        const stored = userPermMap.get(page);
+        if (stored) {
+          return {
+            page,
+            canView: Boolean(stored.canView),
+            canEdit: Boolean(stored.canEdit),
+            canDelete: Boolean(stored.canDelete),
+          };
         }
-        return { ...defaultPerm };
+        return {
+          page,
+          canView: canViewPage(permissionUser, page),
+          canEdit: canEditPage(permissionUser, page),
+          canDelete: canDeletePage(permissionUser, page),
+        };
       });
       setPermissions(userPermissions);
-      const repairsView = userPermissions.find((permission) => permission.page === 'repairs')?.canView;
+      const repairsView = userPermMap.get('repairs')?.canView;
       if (user.role === 'repairs') setRepairsAccess('only');
       else if (repairsView) setRepairsAccess('also');
       else setRepairsAccess('none');
@@ -126,9 +134,23 @@ export default function UserPermissionsModal({ user, isOpen, onClose, onSave }: 
   }, [user, isOpen]);
 
   const handlePermissionChange = (page: string, permission: 'canView' | 'canEdit' | 'canDelete', value: boolean) => {
-    setPermissions(prev => prev.map(p => 
-      p.page === page ? { ...p, [permission]: value } : p
-    ));
+    setPermissions(prev => prev.map(p => {
+      if (p.page !== page) return p;
+      const next = { ...p, [permission]: value };
+      if (permission === 'canView' && !value) {
+        next.canEdit = false;
+        next.canDelete = false;
+      }
+      if (permission === 'canEdit') {
+        if (value) next.canView = true;
+        else next.canDelete = false;
+      }
+      if (permission === 'canDelete' && value) {
+        next.canView = true;
+        next.canEdit = true;
+      }
+      return next;
+    }));
   };
 
   const handleSave = async () => {
@@ -149,9 +171,7 @@ export default function UserPermissionsModal({ user, isOpen, onClose, onSave }: 
       setMessage(
         repairsAccess === 'only'
           ? 'Repairs portal saved. Ask them to log out and log in again.'
-          : repairsAccess === 'also'
-            ? 'Repair desk added. Their other pages stay as they are. Ask them to log in again.'
-            : 'Permissions updated successfully!'
+          : 'Permissions saved. They apply the next time this person opens admin.'
       );
       setTimeout(() => {
         onClose();

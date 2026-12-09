@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 import connectDB from '@/lib/mongodb';
 import User from '@/lib/models/User';
+import { ASSIGNABLE_PAGES } from '@/lib/permissions';
 
 async function updateUserPermissions(request: NextRequest) {
   try {
@@ -42,31 +43,31 @@ async function updateUserPermissions(request: NextRequest) {
       );
     }
 
-    const storedPermissions = Array.isArray(existing.pagePermissions)
-      ? existing.pagePermissions
-          .filter((permission) => permission?.page && permission.page !== 'repairs')
-          .map((permission) => ({
-            page: permission.page,
-            canView: Boolean(permission.canView),
-            canEdit: Boolean(permission.canEdit),
-            canDelete: Boolean(permission.canDelete),
-          }))
-      : [];
+    const allowed = new Set<string>(ASSIGNABLE_PAGES);
+    const savedPermissions = pagePermissions
+      .filter((permission: { page: string }) => allowed.has(permission.page))
+      .map((permission: { page: string; canView: boolean; canEdit: boolean; canDelete: boolean }) => ({
+        page: permission.page,
+        canView: Boolean(permission.canView),
+        canEdit: Boolean(permission.canEdit) && Boolean(permission.canView),
+        canDelete: Boolean(permission.canDelete) && Boolean(permission.canEdit) && Boolean(permission.canView),
+      }));
 
-    const update: { pagePermissions: unknown; role?: string; approved?: boolean } = { pagePermissions };
+    const repairsIndex = savedPermissions.findIndex((permission) => permission.page === 'repairs');
+    const repairsPermission = repairsAccess === 'none'
+      ? { page: 'repairs', canView: false, canEdit: false, canDelete: false }
+      : { page: 'repairs', canView: true, canEdit: true, canDelete: false };
+    if (repairsIndex >= 0) savedPermissions[repairsIndex] = repairsPermission;
+    else savedPermissions.push(repairsPermission);
+
+    const update: { pagePermissions: unknown; role?: string; approved?: boolean } = { pagePermissions: savedPermissions };
     if (existing.role !== 'superadmin') {
       if (repairsAccess === 'only') {
         update.role = 'repairs';
         update.approved = true;
-      } else if (repairsAccess === 'also') {
-        update.pagePermissions = [
-          ...storedPermissions,
-          { page: 'repairs', canView: true, canEdit: true, canDelete: false },
-        ];
-        if (existing.role === 'repairs') {
-          update.role = 'admin';
-          update.approved = true;
-        }
+      } else if (repairsAccess === 'also' && existing.role === 'repairs') {
+        update.role = 'admin';
+        update.approved = true;
       } else if (repairsAccess === 'none' && existing.role === 'repairs') {
         update.role = 'admin';
         update.approved = true;

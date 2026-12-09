@@ -505,7 +505,7 @@ export default function UserManagement() {
               className="pl-10"
             />
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant={filterRole === "all" ? "default" : "outline"}
               onClick={() => setFilterRole("all")}
@@ -549,7 +549,7 @@ export default function UserManagement() {
               Users
             </Button>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant={filterStatus === "all" ? "default" : "outline"}
               onClick={() => setFilterStatus("all")}
@@ -603,7 +603,7 @@ export default function UserManagement() {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.1 }}
-                  className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50"
+                  className="flex flex-col gap-4 rounded-lg border p-4 hover:bg-gray-50 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex items-center space-x-4">
                     <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center">
@@ -650,7 +650,7 @@ export default function UserManagement() {
                         )}
                     </div>
                   </div>
-                  <div className="flex items-center space-x-2">
+                  <div className="flex flex-wrap items-center gap-2">
                       {!user.approved && (
                         <Button
                           size="sm"
@@ -758,7 +758,7 @@ export default function UserManagement() {
                   Showing page {pagination.currentPage} of {pagination.totalPages} 
                   ({pagination.totalUsers} total users)
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     variant="outline"
                     size="sm"

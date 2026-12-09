@@ -18,13 +18,35 @@ interface IUser {
 export const SUPERADMIN_ONLY_PAGES = ['sms'] as const;
 export const MANAGER_PAGES = ['dashboard', 'orders', 'pos', 'expenses'] as const;
 export const ADMIN_CORE_PAGES = ['dashboard', 'orders', 'pos', 'customers', 'services', 'expenses', 'stations'] as const;
+export const ASSIGNABLE_PAGES = [
+  'dashboard',
+  'orders',
+  'pos',
+  'customers',
+  'services',
+  'reports',
+  'users',
+  'expenses',
+  'gallery',
+  'testimonials',
+  'promotions',
+  'mpesa-transactions',
+  'settings',
+  'social-media',
+  'inventory',
+  'inventory-management',
+  'stations',
+  'ai-command-center',
+  'repairs',
+] as const;
+
+function explicitPermission(user: IUser, page: string) {
+  if (!user.pagePermissions || !Array.isArray(user.pagePermissions)) return undefined;
+  return user.pagePermissions.find((permission) => permission.page === page);
+}
 
 function hasGrantedPagePermission(user: IUser, page: string) {
-  if (!user.pagePermissions || !Array.isArray(user.pagePermissions)) {
-    return false;
-  }
-  const pagePermission = user.pagePermissions.find((permission) => permission.page === page);
-  return Boolean(pagePermission?.canView);
+  return Boolean(explicitPermission(user, page)?.canView);
 }
 
 /**
@@ -56,16 +78,18 @@ export function canViewPage(user: IUser | null, page: string): boolean {
     return page === 'repairs';
   }
 
+  const explicit = explicitPermission(user, page);
+  if (explicit) return Boolean(explicit.canView);
+
   if (user.role === 'manager') {
-    if (page === 'repairs' && hasGrantedPagePermission(user, 'repairs')) return true;
     return MANAGER_PAGES.includes(page as typeof MANAGER_PAGES[number]);
   }
 
-  if (user.role === 'admin' && ADMIN_CORE_PAGES.includes(page as typeof ADMIN_CORE_PAGES[number])) {
-    return true;
+  if (user.role === 'admin') {
+    return ADMIN_CORE_PAGES.includes(page as typeof ADMIN_CORE_PAGES[number]);
   }
 
-  return hasGrantedPagePermission(user, page);
+  return false;
 }
 
 /**
@@ -81,18 +105,16 @@ export function canEditPage(user: IUser | null, page: string): boolean {
     return false;
   }
 
-  // Regular users should not access admin pages at all
   if (user.role === 'user') {
     return false;
   }
 
-  // Check specific page permissions for admin users
-  if (user.pagePermissions && Array.isArray(user.pagePermissions)) {
-    const pagePermission = user.pagePermissions.find(p => p.page === page);
-    return pagePermission ? pagePermission.canEdit : false;
+  if (user.role === 'repairs') {
+    return page === 'repairs';
   }
 
-  return false;
+  const explicit = explicitPermission(user, page);
+  return explicit ? Boolean(explicit.canEdit) : false;
 }
 
 /**
@@ -108,18 +130,16 @@ export function canDeletePage(user: IUser | null, page: string): boolean {
     return false;
   }
 
-  // Regular users should not access admin pages at all
   if (user.role === 'user') {
     return false;
   }
 
-  // Check specific page permissions for admin users
-  if (user.pagePermissions && Array.isArray(user.pagePermissions)) {
-    const pagePermission = user.pagePermissions.find(p => p.page === page);
-    return pagePermission ? pagePermission.canDelete : false;
+  if (user.role === 'repairs') {
+    return false;
   }
 
-  return false;
+  const explicit = explicitPermission(user, page);
+  return explicit ? Boolean(explicit.canDelete) : false;
 }
 
 /**

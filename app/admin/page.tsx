@@ -35,6 +35,7 @@ import {
 } from 'lucide-react'
 import AdminProtectedRoute from '@/components/AdminProtectedRoute'
 import { useAuth } from '@/hooks/useAuth'
+import { canViewPage } from '@/lib/permissions'
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Building } from 'lucide-react'
@@ -266,10 +267,14 @@ export default function AdminPage() {
     }
   ]
 
-  // Filter sections based on user role
-  const adminSections = allAdminSections.filter(section => 
-    user?.role && section.roles.includes(user.role)
-  )
+  const adminSections = allAdminSections.filter(section => {
+    if (!user?.role || !section.roles.includes(user.role)) return false
+    if (user.role === 'superadmin') return true
+    const slug = section.href.replace('/admin/', '')
+    const page = slug === 'clients' ? 'customers' : slug === 'banners' ? 'settings' : slug
+    if (!page || page.includes('/') || ['employees', 'contact', 'payments'].includes(page)) return true
+    return canViewPage(user, page)
+  })
 
   return (
     <AdminProtectedRoute>

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { Loader2, AlertTriangle, Lock, Shield, Clock, LogOut } from 'lucide-react';
-import { canViewPage, isAdminUser, isSuperAdminUser, isManagerUser, isAdminOrManagerUser, MANAGER_PAGES } from '@/lib/permissions';
+import { canViewPage, isAdminUser, isSuperAdminUser, isManagerUser, isAdminOrManagerUser } from '@/lib/permissions';
 
 interface AdminProtectedRouteProps {
   children: React.ReactNode;
@@ -78,20 +78,15 @@ export default function AdminProtectedRoute({
         return;
       }
 
-      // Manager users should only access specific pages (POS, Orders, Expenses)
-      if (user && user.role === 'manager') {
-        const allowedPages = [...MANAGER_PAGES];
+      if (user && user.role !== 'superadmin' && user.role !== 'user') {
         const currentPage = getPageKey(pathname || '');
-        const repairsAllowed = currentPage === 'repairs' && user.pagePermissions?.some((permission) => permission.page === 'repairs' && permission.canView);
-        
-        if (currentPage && !allowedPages.includes(currentPage as typeof MANAGER_PAGES[number]) && !repairsAllowed) {
-          console.log('🚫 Manager user attempted unauthorized access to:', currentPage);
+        if (currentPage && !canViewPage(user, currentPage)) {
           router.push('/admin');
           return;
         }
       }
     }
-  }, [isAuthenticated, isLoading, user, router]);
+  }, [isAuthenticated, isLoading, user, router, pathname]);
 
   // Debug logging
   useEffect(() => {
@@ -244,15 +239,6 @@ export default function AdminProtectedRoute({
   // Superadmin has access to everything - check this first
   if (user && user.role === 'superadmin') {
     console.log('✅ Superadmin access granted to:', currentPage || 'all pages');
-    return <>{children}</>;
-  }
-
-  // Core pages that all admins should have access to by default
-  const coreAdminPages = ['dashboard', 'orders', 'pos', 'customers', 'services', 'expenses', 'stations'];
-  
-  // For admin users, allow access to core pages even if pagePermissions aren't set
-  if (user?.role === 'admin' && currentPage && coreAdminPages.includes(currentPage)) {
-    console.log('✅ Admin access granted to core page:', currentPage);
     return <>{children}</>;
   }
 
