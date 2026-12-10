@@ -11,6 +11,7 @@ export interface IOrder extends mongoose.Document {
   services: Array<{
     serviceId: string;
     serviceName: string;
+    description?: string;
     quantity: number;
     price: string;
   }>;
@@ -147,6 +148,11 @@ const orderSchema = new mongoose.Schema<IOrder>({
     serviceName: {
       type: String,
       required: true,
+    },
+    description: {
+      type: String,
+      default: '',
+      trim: true,
     },
     quantity: {
       type: Number,

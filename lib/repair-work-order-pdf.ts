@@ -25,7 +25,6 @@ export type WorkOrderInput = {
 }
 
 const INK = rgb(0.08, 0.1, 0.16)
-const WHITE = rgb(1, 1, 1)
 const PURPLE = rgb(91 / 255, 33 / 255, 182 / 255)
 const NAVY = rgb(0.149, 0.235, 0.486)
 
@@ -52,23 +51,13 @@ function fit(font: PDFFont, text: string, size: number, maxWidth: number) {
   return `${value}...`
 }
 
-function write(page: PDFPage, font: PDFFont, text: string, x: number, baselineFromTop: number, size: number, maxWidth?: number, clearDots = false) {
+function write(page: PDFPage, font: PDFFont, text: string, x: number, baselineFromTop: number, size: number, maxWidth?: number, aboveLine = false) {
   const value = maxWidth ? fit(font, text, size, maxWidth) : plain(text)
   if (!value) return
   const baseline = page.getHeight() - baselineFromTop
-  if (clearDots) {
-    const width = font.widthOfTextAtSize(value, size)
-    page.drawRectangle({
-      x: x - 3.5,
-      y: baseline - 2.2,
-      width: width + 7,
-      height: size + 3,
-      color: WHITE,
-    })
-  }
   page.drawText(value, {
     x,
-    y: clearDots ? baseline + 2.6 : baseline,
+    y: aboveLine ? baseline + 10 : baseline,
     size,
     font,
     color: INK,
@@ -77,18 +66,10 @@ function write(page: PDFPage, font: PDFFont, text: string, x: number, baselineFr
 
 function mark(page: PDFPage, font: PDFFont, x0: number, baselineFromTop: number) {
   const size = 11
-  const x = x0 + 2
   const baseline = page.getHeight() - baselineFromTop
-  page.drawRectangle({
-    x: x - 2,
-    y: baseline - 2,
-    width: 16,
-    height: 14,
-    color: WHITE,
-  })
   page.drawText('X', {
-    x,
-    y: baseline + 2.4,
+    x: x0 + 4,
+    y: baseline + 10,
     size,
     font,
     color: INK,

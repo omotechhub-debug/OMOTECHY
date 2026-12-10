@@ -115,6 +115,7 @@ export default function ProductDetailPage() {
     addItem({
       id: product._id,
       name: product.name,
+      description: product.description || '',
       price: product.price,
       image: product.images[0] || '/placeholder.svg',
       category: product.category,

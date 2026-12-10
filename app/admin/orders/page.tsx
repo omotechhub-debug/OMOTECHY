@@ -64,6 +64,7 @@ interface Order {
   services: Array<{
     serviceId: string;
     serviceName: string;
+    description?: string;
     quantity: number;
     price: string;
   }>;
@@ -1226,6 +1227,12 @@ function OrdersPageContent() {
     return true;
   };
 
+  const escapeReceipt = (value: string) => value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
   // Print receipt function
   // Generate receipt HTML content
   const generateReceiptHTML = (order: Order) => {
@@ -1288,6 +1295,11 @@ function OrdersPageContent() {
             font-size: 12px;
             color: #666;
             margin-left: 20px;
+          }
+          .service-description {
+            font-size: 12px;
+            margin-top: 2px;
+            white-space: pre-wrap;
           }
           .totals {
             border-top: 2px solid #000;
@@ -1400,7 +1412,8 @@ function OrdersPageContent() {
             ${order.services.map(service => `
               <div class="service-item">
                 <div>
-                  <div><strong>${service.serviceName}</strong></div>
+                  <div><strong>${escapeReceipt(service.serviceName || '')}</strong></div>
+                  ${service.description ? `<div class="service-description">${escapeReceipt(service.description)}</div>` : ''}
                   <div class="service-details">Qty: ${service.quantity} × Ksh ${parseFloat(service.price).toLocaleString()}</div>
                 </div>
                 <div><strong>Ksh ${(parseFloat(service.price) * service.quantity).toLocaleString()}</strong></div>

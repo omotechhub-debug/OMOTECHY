@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Order from '@/lib/models/Order';
 import Inventory from '@/lib/models/Inventory';
+import Service from '@/lib/models/Service';
 import InventoryMovement from '@/lib/models/InventoryMovement';
 import User from '@/lib/models/User';
 import Station from '@/lib/models/Station';
@@ -35,6 +36,38 @@ function toIdString(value: unknown): string | null {
     return String((value as { _id: unknown })._id);
   }
   return String(value);
+}
+
+async function withServiceDescriptions(orders: any[]) {
+  const missingIds = new Set<string>();
+  for (const order of orders) {
+    for (const service of order.services || []) {
+      const id = String(service?.serviceId || '');
+      if (!String(service?.description || '').trim() && mongoose.Types.ObjectId.isValid(id)) {
+        missingIds.add(id);
+      }
+    }
+  }
+  if (missingIds.size === 0) return orders;
+
+  const ids = [...missingIds];
+  const [products, services] = await Promise.all([
+    Inventory.find({ _id: { $in: ids } }).select('description').lean(),
+    Service.find({ _id: { $in: ids } }).select('description').lean(),
+  ]);
+  const descriptions = new Map<string, string>();
+  for (const item of [...products, ...services]) {
+    const text = String((item as { description?: string }).description || '').trim();
+    if (text) descriptions.set(String((item as { _id: unknown })._id), text);
+  }
+
+  return orders.map((order) => ({
+    ...order,
+    services: (order.services || []).map((service: { serviceId?: string; description?: string }) => ({
+      ...service,
+      description: String(service.description || '').trim() || descriptions.get(String(service.serviceId)) || '',
+    })),
+  }));
 }
 
 function serializeOrder(order: any) {
@@ -144,7 +177,7 @@ export async function GET(request: NextRequest) {
       .lean();
 
     if (!paginated) {
-      const orders = await findQuery.maxTimeMS(15000);
+      const orders = await withServiceDescriptions(await findQuery.maxTimeMS(15000));
       return NextResponse.json({
         success: true,
         orders: orders.map(serializeOrder),
@@ -153,11 +186,12 @@ export async function GET(request: NextRequest) {
 
     const skip = (page - 1) * limit;
 
-    const [orders, totalOrders, pendingCount] = await Promise.all([
+    const [rawOrders, totalOrders, pendingCount] = await Promise.all([
       findQuery.skip(skip).limit(limit).maxTimeMS(8000),
       Order.countDocuments(query).maxTimeMS(8000),
       Order.countDocuments({ ...scopeQuery, status: 'pending' }).maxTimeMS(8000),
     ]);
+    const orders = await withServiceDescriptions(rawOrders);
 
     const totalPages = Math.max(Math.ceil(totalOrders / limit), 1);
 
@@ -485,6 +519,7 @@ export async function POST(request: NextRequest) {
       services: orderData.services.map((service: any) => ({
         serviceId: service.serviceId,
         serviceName: service.serviceName,
+        description: String(service.description || '').trim(),
         quantity: service.quantity,
         price: service.price,
       })),

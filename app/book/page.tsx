@@ -160,6 +160,7 @@ export default function BookPage() {
       : services.filter((s) => form.services.includes(s._id)).map((s) => ({
           serviceId: s._id,
           serviceName: s.name,
+          description: s.description || '',
           quantity: 1,
           price: s.price,
         }))

@@ -362,6 +362,7 @@ export default function CheckoutPage() {
         services: state.items.map(item => ({
           serviceId: item.id,
           serviceName: item.name,
+          description: item.description || '',
           quantity: item.quantity,
           price: typeof item.price === 'string' ? item.price.replace(/[^\d.]/g, '') : item.price.toString()
         })),

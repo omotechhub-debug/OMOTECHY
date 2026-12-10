@@ -1416,6 +1416,7 @@ Need help? Call us at +254 757 883 799`;
   const getPosCartServices = () => cart.map((item) => ({
     serviceId: item.item._id,
     serviceName: item.item.name,
+    description: item.item.description || '',
     quantity: item.quantity,
     price: item.price,
   }));
@@ -1733,6 +1734,7 @@ Need help? Call us at +254 757 883 799`;
           return {
             serviceId: item.item._id,
             serviceName: item.item.name,
+            description: item.item.description || '',
             quantity: item.quantity,
             price: item.price,
           };

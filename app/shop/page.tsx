@@ -159,6 +159,7 @@ export default function ShopPage() {
     addItem({
       id: item._id,
       name: item.name,
+      description: item.description || '',
       price: type === 'product' ? item.price : parseFloat(item.price.replace(/[^\d]/g, '')) || 0,
       image: item.images?.[0] || item.image,
       category: item.category,
