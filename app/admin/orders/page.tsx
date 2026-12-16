@@ -1261,10 +1261,13 @@ function OrdersPageContent() {
             padding-bottom: 10px;
             margin-bottom: 20px;
           }
-          .business-name {
-            font-size: 24px;
-            font-weight: bold;
-            margin-bottom: 5px;
+          .receipt-logo {
+            display: block;
+            margin: 0 auto 8px;
+            height: 72px;
+            width: auto;
+            max-width: 240px;
+            object-fit: contain;
           }
           .business-tagline {
             font-size: 14px;
@@ -1343,7 +1346,7 @@ function OrdersPageContent() {
       <body>
         <div class="receipt">
           <div class="header">
-            <div class="business-name">OMOTECH-HUB COMPUTERS</div>
+            <img class="receipt-logo" src="${typeof window !== 'undefined' ? window.location.origin : ''}/logo.svg" alt="Omotech Hub Computers" style="display:block;margin:0 auto 8px;height:72px;width:auto;max-width:240px;object-fit:contain;" />
             <div class="business-tagline">Professional Computer Services</div>
             <div style="font-size: 12px;">Quality Care for Your Devices</div>
             ${order.station?.name ? `
@@ -1501,12 +1504,23 @@ function OrdersPageContent() {
     printWindow.document.write(receiptContent);
     printWindow.document.close();
     printWindow.focus();
-    
-    // Wait for content to load then print
-    setTimeout(() => {
+
+    let printed = false;
+    const printWhenReady = () => {
+      if (printed) return;
+      printed = true;
+      printWindow.focus();
       printWindow.print();
       printWindow.close();
-    }, 500);
+    };
+    const logo = printWindow.document.querySelector('img.receipt-logo') as HTMLImageElement | null;
+    if (logo && !logo.complete) {
+      logo.onload = printWhenReady;
+      logo.onerror = printWhenReady;
+      setTimeout(printWhenReady, 1500);
+    } else {
+      setTimeout(printWhenReady, 300);
+    }
   };
 
   const downloadReceiptAsPDF = async (order: Order) => {
@@ -1532,8 +1546,16 @@ function OrdersPageContent() {
 
       document.body.appendChild(tempContainer);
 
-      // Wait a bit for the content to render
-      await new Promise(resolve => setTimeout(resolve, 100));
+      const logo = tempContainer.querySelector('img.receipt-logo') as HTMLImageElement | null;
+      if (logo && !logo.complete) {
+        await new Promise((resolve) => {
+          logo.onload = () => resolve(null);
+          logo.onerror = () => resolve(null);
+          setTimeout(resolve, 1500);
+        });
+      } else {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
 
       // Convert to canvas
       const canvas = await html2canvas(tempContainer, {
