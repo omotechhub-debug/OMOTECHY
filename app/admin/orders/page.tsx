@@ -1337,9 +1337,25 @@ function OrdersPageContent() {
             font-weight: bold;
             margin-bottom: 10px;
           }
+          .stamp {
+            display: block;
+            width: 260px;
+            margin: 28px auto 6px;
+            border: 3px solid #5b21b6;
+            color: #5b21b6;
+            padding: 8px 14px 10px;
+            text-align: center;
+            background: #fff;
+            transform: rotate(-2deg);
+            font-family: Arial, Helvetica, sans-serif;
+          }
+          .stamp .name { font-size: 13px; font-weight: 800; letter-spacing: 0.04em; }
+          .stamp .tel { margin-top: 4px; font-weight: 700; font-size: 12px; }
+          .stamp .date { margin-top: 8px; text-align: left; font-weight: 700; font-size: 12px; }
           @media print {
             body { margin: 0; }
             .receipt { border: none; }
+            .stamp { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           }
         </style>
       </head>
@@ -1488,6 +1504,11 @@ function OrdersPageContent() {
               This receipt serves as proof of order placement.<br>
               Please keep it safe for order tracking.
             </div>
+          </div>
+          <div class="stamp" style="display:block;width:260px;margin:28px auto 6px;border:3px solid #5b21b6;color:#5b21b6;padding:8px 14px 10px;text-align:center;background:#fff;transform:rotate(-2deg);font-family:Arial,Helvetica,sans-serif;">
+            <div class="name" style="font-size:13px;font-weight:800;letter-spacing:0.04em;">OMOTECH-HUB COMPUTERS</div>
+            <div class="tel" style="margin-top:4px;font-weight:700;font-size:12px;">Tel: 0740 802 704</div>
+            <div class="date" style="margin-top:8px;text-align:left;font-weight:700;font-size:12px;">Date: ${escapeReceipt(formatDate(order.createdAt))}</div>
           </div>
         </div>
       </body>
